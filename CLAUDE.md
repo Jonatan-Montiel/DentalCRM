@@ -12,7 +12,7 @@ CRM para la clínica dental de Jon (Jonatan): una sucursal, hasta 5 doctores y 5
 
 ## Estructura
 - `index.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `icons/`: app web (ES modules, sin bundler), publicada en GitHub Pages: https://jonatan-montiel.github.io/DentalCRM/
-  - `js/db.js`: capa de datos. Modo demo (localStorage) o Supabase (si `localStorage.dentalcrm_conexion` tiene url + anonKey). Todas las escrituras pasan por `js/reglas.js` y la bitácora.
+  - `js/db.js`: capa de datos. Supabase por defecto (`CONEXION_FIJA`: URL y anon key, que es pública; la protección es RLS). `localStorage.dentalcrm_conexion` puede cambiarla en un equipo y `localStorage.dentalcrm_demo = '1'` pasa al modo demo (localStorage). Todas las escrituras pasan por `js/reglas.js` y la bitácora.
   - `js/vistas/`: pantallas. Se renderizan con `innerHTML`; **todo valor variable va con `esc()`** (`js/ui.js`).
   - `js/nativo.js`: puente con la app Android (`window.DentalAndroid`: compartir, imprimir, abrir).
 - `supabase/schema.sql`: tablas, RLS por rol (`rol_actual()` según el correo del JWT) y primer admin. `supabase/functions/`: `captura-prospecto` (pública) y `recordatorios-whatsapp`.

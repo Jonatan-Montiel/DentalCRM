@@ -1,0 +1,32 @@
+# DentalCRM: instrucciones para Claude
+
+CRM para la clínica dental de Jon (Jonatan): una sucursal, hasta 5 doctores y 5 sillones. Inspirado en Oracle CX Sales, pero a escala de consultorio. El repo es **público**.
+
+## Reglas de trabajo (las pide Jon)
+- Responder siempre en **español de México**.
+- **Reparto mixto de modelos:** Opus lidera y cuida la calidad; los cambios pequeños los hace Opus directo; los cambios grandes de código, Sonnet; las lecturas o revisiones grandes, Haiku. Opus interviene si Sonnet se queda dando vueltas.
+- **La personalización y las integraciones se hacen en código**, nunca desde la app. Reglas de negocio en `js/reglas.js`; integraciones como Edge Functions en `supabase/functions/` o reglas `after*`.
+- **Web y app Android viven juntas en este repo**, igual que en `ale-meses`.
+- **Nunca** poner en el repo tokens, llaves, la llave de firma ni datos reales de pacientes.
+- Mostrar el cambio (captura o resumen) antes de subirlo, salvo que Jon diga que lo suba directo. Avisar cuando un cambio requiere actualizar la app (APK).
+
+## Estructura
+- `index.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `icons/`: app web (ES modules, sin bundler), publicada en GitHub Pages: https://jonatan-montiel.github.io/DentalCRM/
+  - `js/db.js`: capa de datos. Modo demo (localStorage) o Supabase (si `localStorage.dentalcrm_conexion` tiene url + anonKey). Todas las escrituras pasan por `js/reglas.js` y la bitácora.
+  - `js/vistas/`: pantallas. Se renderizan con `innerHTML`; **todo valor variable va con `esc()`** (`js/ui.js`).
+  - `js/nativo.js`: puente con la app Android (`window.DentalAndroid`: compartir, imprimir, abrir).
+- `supabase/schema.sql`: tablas, RLS por rol (`rol_actual()` según el correo del JWT) y primer admin. `supabase/functions/`: `captura-prospecto` (pública) y `recordatorios-whatsapp`.
+- `android/`: app nativa Java + WebView (sin Capacitor). Carga la web desde GitHub Pages y, sin internet, la copia incluida en el APK (`appassets.androidplatform.net/assets/www/`). `MainActivity` (puente y filtro `ours()`), `Updater` (aviso de versión nueva), `ShareProvider`.
+- `.github/workflows/apk.yml`: con cada push a `main` compila, firma (secreto **`DC_SIGN`** = `contraseña:keystore-base64`, alias `dc`), prueba en emulador (`android/test-emulador.sh`) y publica en Releases `apk` y en `dl/dentalcrm.apk` + `dl/version.json`. Versión = `run_number`. Los cambios solo a `*.md`, `dl/` o `supabase/` no lo disparan.
+
+## Probar localmente
+- Servir la raíz: `python3 -m http.server 8765` y abrir http://localhost:8765. Modo demo con PIN 1234 (admin), 0000 (recepción) o 1111 (doctor).
+- Revisar sintaxis: `for f in $(find js -name '*.js') sw.js; do node --check $f; done`.
+- El APK solo se compila en GitHub Actions.
+
+## Roles
+- admin: todo.
+- doctor: sin pagos ni configuración.
+- recepción: sin expediente clínico, odontograma ni configuración.
+
+En modo Supabase la única protección real es RLS en `supabase/schema.sql`; las restricciones de la interfaz no cuentan como seguridad.

@@ -61,7 +61,9 @@ aparece el botón **📱 Descargar app Android**. El resultado de la prueba en e
 2. **SQL Editor** → pega y ejecuta `supabase/schema.sql` (antes cambia el correo del administrador al final).
 3. **Authentication → Users → Add user**: crea el usuario con ese mismo correo y una contraseña.
 4. En **Authentication → URL Configuration** agrega la URL de tu GitHub Pages.
-5. En la app: *Configuración → Datos y conexión* → pega la **Project URL** y la **anon key** (Settings → API) → Conectar.
+5. Pon la **Project URL** y la **anon key** (Settings → API) en `CONEXION_FIJA` dentro de `js/db.js`. Así la web y la app Android
+   se conectan solas. (También se puede pegar otra conexión en *Configuración → Datos y conexión*; la del navegador tiene prioridad.)
+   Desde la pantalla de inicio se puede pasar al modo demo y regresar.
 6. Entra con tu correo. La primera vez se carga la configuración inicial y el catálogo de procedimientos.
 7. Para cada persona del equipo: créala en Authentication y luego en *Configuración → Usuarios* con el mismo correo y su rol.
 

@@ -66,6 +66,31 @@ class SupabaseAdapter {
   async importAll() { throw new Error('La importación masiva en Supabase se hace desde el panel SQL.'); }
 }
 
+// ---------- Conexión ----------
+// Proyecto Supabase de la clínica. La anon key es pública: la seguridad la da RLS.
+export const CONEXION_FIJA = {
+  url: 'https://adlzrqlaibsibuarpbwv.supabase.co',
+  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkbHpycWxhaWJzaWJ1YXJwYnd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5ODY3ODAsImV4cCI6MjExMTU2Mjc4MH0.mo0Q1vfI3hSHexiCP21_sWL1NwLZEg86wy1qnRmGu8g',
+};
+// La conexión guardada en este navegador gana sobre la fija.
+// El modo demo es una marca aparte, para no perder la conexión guardada al regresar.
+export function guardada() {
+  try { const g = JSON.parse(localStorage.getItem('dentalcrm_conexion') || 'null'); if (g?.url && g?.anonKey) return g; } catch { }
+  return null;
+}
+export function conexionActual() {
+  if (localStorage.getItem('dentalcrm_demo') === '1') return null;
+  return guardada() || CONEXION_FIJA;
+}
+export function usarModoDemo() {
+  localStorage.setItem('dentalcrm_demo', '1');
+  sessionStorage.removeItem('dentalcrm_usuario');
+}
+export function usarClinica() {
+  localStorage.removeItem('dentalcrm_demo');
+  sessionStorage.removeItem('dentalcrm_usuario');
+}
+
 // ---------- Fachada ----------
 export const db = {
   adapter: null,
@@ -74,15 +99,17 @@ export const db = {
   listeners: new Set(),
 
   async init() {
-    const cfg = JSON.parse(localStorage.getItem('dentalcrm_conexion') || 'null');
+    const cfg = conexionActual();
     if (cfg?.url && cfg?.anonKey) {
       const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
       this.sb = createClient(cfg.url, cfg.anonKey);
       this.adapter = new SupabaseAdapter(this.sb);
       this.modo = 'supabase';
+      this.origen = cfg.url;
     } else {
       this.adapter = new LocalAdapter();
       this.modo = 'local';
+      this.origen = 'demo';
     }
   },
 

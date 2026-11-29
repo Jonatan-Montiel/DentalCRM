@@ -1,4 +1,4 @@
-import { db } from './db.js';
+import { db, usarModoDemo, usarClinica, guardada } from './db.js';
 import { sembrarDemo } from './seed.js';
 import { esc, toast, $, puede } from './ui.js';
 import { ROLES, etiqueta } from './catalogos.js';
@@ -15,21 +15,29 @@ const RUTAS = [
   { ruta: 'config', titulo: 'Configuración', ico: '⚙️', modulo: './vistas/config.js', roles: ['admin'] }
 ];
 
+function errorConexion(e) {
+  document.getElementById('app').innerHTML = `<div class="cargando">Error al conectar: ${esc(e?.message || e)}<br><button class="btn" id="irdemo">Usar el modo demo</button> <button class="btn" id="reset">Restablecer conexión</button></div>`;
+  document.getElementById('irdemo').onclick = () => { usarModoDemo(); location.reload(); };
+  document.getElementById('reset').onclick = () => { localStorage.removeItem('dentalcrm_conexion'); usarClinica(); location.reload(); };
+}
+
 async function iniciar() {
-  try {
-    await db.init();
-    if (db.modo === 'local' && db.adapter.isEmpty()) await sembrarDemo();
-  } catch (e) {
-    document.getElementById('app').innerHTML = `<div class="cargando">Error al conectar: ${esc(e.message)}<br><button class="btn" onclick="localStorage.removeItem('dentalcrm_conexion');location.reload()">Volver al modo demo</button></div>`;
-    return;
-  }
-  const guardado = sessionStorage.getItem('dentalcrm_usuario');
-  if (guardado) db.usuario = JSON.parse(guardado);
+  try { await arrancar(); } catch (e) { console.error(e); errorConexion(e); }
+}
+
+async function arrancar() {
+  await db.init();
+  if (db.modo === 'local' && db.adapter.isEmpty()) await sembrarDemo();
+  // El perfil guardado solo vale para la misma fuente de datos (demo o la misma base)
+  const origen = db.origen;
+  const guardado = JSON.parse(sessionStorage.getItem('dentalcrm_usuario') || 'null');
+  if (guardado?.perfil && guardado.origen === origen) db.usuario = guardado.perfil;
+  else sessionStorage.removeItem('dentalcrm_usuario');
   if (db.modo === 'supabase') {
     const { data } = await db.sb.auth.getSession();
     if (!data.session) db.usuario = null;
   }
-  db.usuario ? montar() : login();
+  await (db.usuario ? montar() : login());
 }
 
 // ---------- Login ----------
@@ -45,8 +53,12 @@ async function login() {
         <div class="campo completo"><label>Usuario</label><select name="u">${usuarios.map(u => `<option value="${u.id}">${esc(u.nombre)} · ${esc(etiqueta(ROLES, u.rol))}</option>`).join('')}</select></div>
         <div class="campo completo"><label>PIN</label><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Demo: 1234 admin · 0000 recepción · 1111 doctor"></div>
         <button class="btn primario completo">Entrar</button>
-      </form><div id="apk" class="form-grid" style="margin-top:12px"></div></div></div>`;
+      </form><button class="btn completo" id="irclinica" style="margin-top:8px">Usar la base de la clínica</button>
+      ${guardada() ? '<button class="btn completo" id="irfija" style="margin-top:8px">Borrar la conexión guardada en este equipo</button>' : ''}
+      <div id="apk" class="form-grid" style="margin-top:12px"></div></div></div>`;
     enlaceApk().then(h => { const el = $('#apk'); if (el) el.innerHTML = h; });
+    $('#irclinica').onclick = () => { usarClinica(); location.reload(); };
+    $('#irfija')?.addEventListener('click', () => { localStorage.removeItem('dentalcrm_conexion'); usarClinica(); location.reload(); });
     $('#flogin').onsubmit = (e) => {
       e.preventDefault();
       const u = usuarios.find(x => x.id === e.target.u.value);
@@ -60,8 +72,10 @@ async function login() {
         <div class="campo completo"><label>Correo</label><input name="email" type="email" required autocomplete="username"></div>
         <div class="campo completo"><label>Contraseña</label><input name="pass" type="password" required autocomplete="current-password"></div>
         <button class="btn primario completo">Entrar</button>
-      </form><div id="apk" class="form-grid" style="margin-top:12px"></div></div></div>`;
+      </form><button class="btn completo" id="irdemo" style="margin-top:8px">Probar el modo demo</button>
+      <div id="apk" class="form-grid" style="margin-top:12px"></div></div></div>`;
     enlaceApk().then(h => { const el = $('#apk'); if (el) el.innerHTML = h; });
+    $('#irdemo').onclick = () => { usarModoDemo(); location.reload(); };
     $('#flogin').onsubmit = async (e) => {
       e.preventDefault();
       const { error } = await db.sb.auth.signInWithPassword({ email: e.target.email.value, password: e.target.pass.value });
@@ -79,7 +93,7 @@ async function login() {
 function entrar(u) {
   const { pin, ...seguro } = u;
   db.usuario = seguro;
-  sessionStorage.setItem('dentalcrm_usuario', JSON.stringify(seguro));
+  sessionStorage.setItem('dentalcrm_usuario', JSON.stringify({ origen: db.origen, perfil: seguro }));
   location.hash = '#/inicio';
   montar();
 }

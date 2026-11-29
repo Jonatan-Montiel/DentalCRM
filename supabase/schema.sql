@@ -131,6 +131,9 @@ create or replace function rol_actual() returns text
 language sql stable security definer set search_path = public as $$
   select rol from usuarios where lower(email) = lower(auth.jwt() ->> 'email') limit 1
 $$;
+-- Solo usuarios con sesión pueden ejecutarla (las políticas la necesitan)
+revoke execute on function rol_actual() from public, anon;
+grant execute on function rol_actual() to authenticated;
 
 do $$
 declare t text;
@@ -173,7 +176,7 @@ drop policy if exists "escritura" on config;
 create policy "escritura" on config for all to authenticated using (rol_actual() = 'admin') with check (rol_actual() = 'admin');
 
 -- Límite del plan: 5 doctores y 5 sillones
-create or replace function limite_registros() returns trigger language plpgsql as $$
+create or replace function limite_registros() returns trigger language plpgsql set search_path = public as $$
 begin
   if (select count(*) from (select 1 from doctores where TG_TABLE_NAME = 'doctores' union all select 1 from sillones where TG_TABLE_NAME = 'sillones') x) >= 5 then
     raise exception 'Límite de 5 % alcanzado', TG_TABLE_NAME;

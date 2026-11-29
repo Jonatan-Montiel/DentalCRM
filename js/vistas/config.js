@@ -1,4 +1,4 @@
-import { db } from '../db.js';
+import { db, conexionActual, usarModoDemo, usarClinica } from '../db.js';
 import { esc, dinero, modal, formHtml, leerForm, toast, confirmar, fechaHora, chip, vacio, $ } from '../ui.js';
 import { ROLES, etiqueta } from '../catalogos.js';
 import { descargar } from '../nativo.js';
@@ -81,7 +81,7 @@ async function clinica(c) {
 }
 
 async function datos(c) {
-  const conexion = JSON.parse(localStorage.getItem('dentalcrm_conexion') || 'null') || {};
+  const conexion = conexionActual() || {};
   c.innerHTML = `<div class="tarjeta"><h2>Base de datos</h2>
       <p class="sutil">Modo actual: <b>${db.modo === 'local' ? 'Demo (datos en este navegador)' : 'Supabase'}</b>. Para datos reales de pacientes conecta Supabase (ver README).</p>
       <div class="form-grid"><div class="campo completo"><label>URL del proyecto</label><input id="sburl" placeholder="https://xxxx.supabase.co" value="${esc(conexion.url || '')}"></div>
@@ -94,9 +94,9 @@ async function datos(c) {
     const url = $('#sburl', c).value.trim(), anonKey = $('#sbkey', c).value.trim();
     if (!url || !anonKey) return toast('Captura URL y anon key', 'error');
     localStorage.setItem('dentalcrm_conexion', JSON.stringify({ url, anonKey }));
-    sessionStorage.removeItem('dentalcrm_usuario'); location.reload();
+    usarClinica(); location.reload();
   };
-  $('#sbdes', c)?.addEventListener('click', () => { localStorage.removeItem('dentalcrm_conexion'); sessionStorage.removeItem('dentalcrm_usuario'); location.reload(); });
+  $('#sbdes', c)?.addEventListener('click', () => { usarModoDemo(); location.reload(); });
   $('#exp', c).onclick = async () => {
     const d = await db.exportAll();
     descargar(`dentalcrm_respaldo_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d, null, 2), 'application/json');

@@ -2,6 +2,7 @@ import { db } from '../db.js';
 import { esc, edad, nombreCompleto, fecha, fechaHora, dinero, chip, vacio, modal, formHtml, leerForm, toast, isoDia, confirmar, puede, $ } from '../ui.js';
 import { ESTADOS_CITA, ETAPAS_TRATAMIENTO, etiqueta, colorDe } from '../catalogos.js';
 import { catalogos, editarPaciente, editarCita, editarPago, editarTratamiento, linkWhatsApp, enviarRecordatorio } from './comun.js';
+import { icono } from '../iconos.js';
 import { renderOdontograma } from './odontograma.js';
 
 let pestana = 'resumen';
@@ -24,10 +25,10 @@ export async function render(el, [id]) {
 
   el.innerHTML = `
     <div class="cabecera">
-      <div class="ficha"><a href="#/pacientes" class="btn-icono">‹</a><div class="avatar">${esc(iniciales.toUpperCase())}</div>
+      <div class="ficha"><a href="#/pacientes" class="btn-icono" aria-label="Regresar a Pacientes">‹</a><div class="avatar">${esc(iniciales.toUpperCase())}</div>
         <div><h1>${esc(nombreCompleto(p))}</h1><small>${p.fecha_nac ? `${edad(p.fecha_nac)} años · ` : ''}${esc(p.telefono || '')}${p.aseguradora ? ' · ' + esc(p.aseguradora) : ''}</small></div></div>
       <div class="acciones">
-        ${p.telefono ? `<a class="btn verde" target="_blank" href="${linkWhatsApp(p.telefono, `Hola ${p.nombre}, `)}">💬 WhatsApp</a>` : ''}
+        ${p.telefono ? `<a class="btn verde" target="_blank" href="${linkWhatsApp(p.telefono, `Hola ${p.nombre}, `)}">${icono('mensaje')} WhatsApp</a>` : ''}
         <button class="btn" id="editar">Editar</button><button class="btn primario" id="cita">+ Cita</button>
       </div></div>
     ${p.alergias ? `<div class="alerta" style="margin:-6px 0 14px">⚠ Alergias: ${esc(p.alergias)}</div>` : ''}
@@ -80,7 +81,7 @@ export async function render(el, [id]) {
     citas() {
       citas.sort((a, b) => b.inicio.localeCompare(a.inicio));
       c.innerHTML = citas.length ? `<div class="tarjeta"><div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>Motivo</th><th class="ocultar-movil">Doctor</th><th>Estado</th><th></th></tr></thead><tbody>
-        ${citas.map(x => `<tr class="clic" data-c="${x.id}"><td>${fechaHora(x.inicio)}</td><td>${esc(x.motivo || '')}</td><td class="ocultar-movil">${esc(cat.D[x.doctor_id]?.nombre || '')}</td><td>${chip(etiqueta(ESTADOS_CITA, x.estado), colorDe(ESTADOS_CITA, x.estado))}</td><td>${x.inicio > new Date().toISOString() ? `<button class="btn chico verde" data-wa="${x.id}">💬</button>` : ''}</td></tr>`).join('')}
+        ${citas.map(x => `<tr class="clic" data-c="${x.id}"><td>${fechaHora(x.inicio)}</td><td>${esc(x.motivo || '')}</td><td class="ocultar-movil">${esc(cat.D[x.doctor_id]?.nombre || '')}</td><td>${chip(etiqueta(ESTADOS_CITA, x.estado), colorDe(ESTADOS_CITA, x.estado))}</td><td>${x.inicio > new Date().toISOString() ? `<button class="btn chico verde" data-wa="${x.id}" aria-label="Enviar recordatorio por WhatsApp">${icono('mensaje')}</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div></div>` : vacio('Sin citas');
       c.querySelectorAll('[data-c]').forEach(r => r.onclick = async (e) => {
         if (e.target.closest('[data-wa]')) return enviarRecordatorio(citas.find(x => x.id === e.target.closest('[data-wa]').dataset.wa), cat);

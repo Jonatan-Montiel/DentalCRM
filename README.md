@@ -110,10 +110,11 @@ js/
   nativo.js       puente con la app Android (compartir, imprimir, botón atrás)
   db.js           capa de datos (demo/localStorage y Supabase) + bitácora
   reglas.js       reglas de negocio (triggers) por objeto y evento
+  iconos.js       íconos de línea (SVG)
   ui.js           formularios, modales y formatos
   catalogos.js    etapas, estados y piezas dentales
   seed.js         datos de ejemplo
-  vistas/         dashboard, agenda, pacientes, paciente, odontograma, prospectos, tratamientos, pagos, config
+  vistas/         mas (celular), dashboard, agenda, pacientes, paciente, odontograma, prospectos, tratamientos, pagos, config
 supabase/
   schema.sql      tablas, RLS, restricciones y primer admin
   functions/      Edge Functions (Deno / TypeScript)

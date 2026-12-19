@@ -106,7 +106,7 @@ export async function editarCita(cita = null, defaults = {}) {
         await db.remove('citas', cita.id); toast('Cita eliminada'); resolver(true);
       }
     });
-    acciones.splice(1, 0, { texto: '💬 Recordatorio', clase: 'verde', onClick: async () => { await enviarRecordatorio(cita, cat); return false; } });
+    acciones.splice(1, 0, { texto: 'Recordatorio', clase: 'verde', onClick: async () => { await enviarRecordatorio(cita, cat); return false; } });
     acciones.splice(2, 0, { texto: '📅 .ics', onClick: () => { descargarIcs(cita, cat); return false; } });
   }
   return new Promise(res => {

@@ -1,9 +1,9 @@
 // Service worker: permite instalar la app y abrirla sin conexión (modo demo).
-const VERSION = 'dentalcrm-v4';
+const VERSION = 'dentalcrm-v5';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/db.js', 'js/reglas.js', 'js/ui.js', 'js/catalogos.js', 'js/seed.js', 'js/nativo.js',
-  'js/vistas/agenda.js', 'js/vistas/comun.js', 'js/vistas/config.js', 'js/vistas/dashboard.js', 'js/vistas/kanban.js',
+  'js/app.js', 'js/db.js', 'js/reglas.js', 'js/ui.js', 'js/catalogos.js', 'js/seed.js', 'js/nativo.js', 'js/iconos.js',
+  'js/vistas/agenda.js', 'js/vistas/comun.js', 'js/vistas/config.js', 'js/vistas/dashboard.js', 'js/vistas/kanban.js', 'js/vistas/mas.js',
   'js/vistas/odontograma.js', 'js/vistas/paciente.js', 'js/vistas/pacientes.js', 'js/vistas/pagos.js',
   'js/vistas/prospectos.js', 'js/vistas/tratamientos.js', 'icons/icon-192.png', 'icons/icon-512.png'
 ];

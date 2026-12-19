@@ -2,6 +2,7 @@ import { db } from '../db.js';
 import { esc, fecha, isoDia, chip, $ } from '../ui.js';
 import { ETAPAS_PROSPECTO } from '../catalogos.js';
 import { catalogos, editarProspecto, convertirProspecto, editarCita, linkWhatsApp } from './comun.js';
+import { icono } from '../iconos.js';
 import { kanban } from './kanban.js';
 
 export async function render(el) {
@@ -19,7 +20,7 @@ export async function render(el) {
     registros: prospectos,
     tarjeta: (p) => `<b>${esc(p.nombre)}</b><small>${esc(p.interes || 'Sin especificar')}</small>
       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px">${p.origen ? chip(p.origen) : ''}${p.doctor_id ? chip(cat.D[p.doctor_id]?.nombre?.split(' ').slice(0, 2).join(' ') || '', 'azul') : ''}${p.proximo_contacto && p.proximo_contacto <= hoy && !['convertido', 'perdido'].includes(p.etapa) ? chip('Contactar hoy', 'naranja') : ''}</div>
-      <div style="display:flex;gap:6px;margin-top:8px">${p.telefono ? `<a class="btn chico verde" target="_blank" href="${linkWhatsApp(p.telefono, `Hola ${p.nombre.split(' ')[0]}, te escribimos de la clínica dental.`)}">💬</a>` : ''}
+      <div style="display:flex;gap:6px;margin-top:8px">${p.telefono ? `<a class="btn chico verde" target="_blank" href="${linkWhatsApp(p.telefono, `Hola ${p.nombre.split(' ')[0]}, te escribimos de la clínica dental.`)}" aria-label="Escribir por WhatsApp a ${esc(p.nombre)}">${icono('mensaje')}</a>` : ''}
       ${p.paciente_id ? `<a class="btn chico" href="#/paciente/${p.paciente_id}">Ver paciente</a>` : `<button class="btn chico" data-conv="${p.id}">Convertir</button>`}</div>`,
     alMover: async (p, etapa) => {
       if (etapa === 'convertido' && !p.paciente_id) { await convertirProspecto(p); }

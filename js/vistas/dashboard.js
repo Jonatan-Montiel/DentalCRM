@@ -2,7 +2,7 @@ import { db } from '../db.js';
 import { esc, dinero, hora, isoDia, chip, nombreCompleto, $ } from '../ui.js';
 import { ESTADOS_CITA, ETAPAS_TRATAMIENTO, etiqueta, colorDe } from '../catalogos.js';
 import { catalogos, editarCita, enviarRecordatorio } from './comun.js';
-import { salir } from '../app.js';
+import { icono } from '../iconos.js';
 
 export async function render(el) {
   const cat = await catalogos();
@@ -38,7 +38,7 @@ export async function render(el) {
   const saludo = new Date().getHours() < 12 ? 'Buenos días' : new Date().getHours() < 19 ? 'Buenas tardes' : 'Buenas noches';
   el.innerHTML = `
     <div class="cabecera"><div><h1>${saludo}, ${esc(db.usuario.nombre.split(' ')[0])}</h1><small>${new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
-      <div class="acciones"><button class="btn primario" id="nueva">+ Nueva cita</button><button class="btn" id="salir2" title="Cerrar sesión">⎋ Salir</button></div></div>
+      <div class="acciones"><button class="btn primario" id="nueva">+ Nueva cita</button></div></div>
     <div class="grid-kpi">
       <div class="kpi"><small>Citas hoy</small><b>${citasHoy.length}</b><span>${citasHoy.filter(c => c.estado === 'confirmada').length} confirmadas</span></div>
       ${db.usuario.rol !== 'doctor' ? `<div class="kpi"><small>Ingresos del mes</small><b>${dinero(ingresosMes)}</b><span>${pagos.filter(p => String(p.fecha).startsWith(mes)).length} pagos</span></div>` : ''}
@@ -48,10 +48,10 @@ export async function render(el) {
     </div>
     <div class="grid-2">
       <div class="tarjeta"><h2>Agenda de hoy</h2>
-        ${citasHoy.length ? `<div class="lista-simple">${citasHoy.map(c => `<div>
-          <div><b>${hora(c.inicio)}</b> · ${esc(nombreCompleto(cat.P[c.paciente_id]))}<br><small>${esc(c.motivo || '')} · ${esc(cat.D[c.doctor_id]?.nombre || '')}</small></div>
-          <div style="display:flex;gap:6px;align-items:center">${chip(etiqueta(ESTADOS_CITA, c.estado), colorDe(ESTADOS_CITA, c.estado))}
-          <button class="btn chico verde" data-wa="${c.id}" title="Recordatorio WhatsApp">💬</button><button class="btn chico" data-cita="${c.id}">Abrir</button></div></div>`).join('')}</div>` : '<p class="sutil">No hay citas para hoy.</p>'}
+        ${citasHoy.length ? `<div class="lista-simple">${citasHoy.map(c => `<div class="cita-hoy">
+          <div class="cita-datos"><b>${esc(nombreCompleto(cat.P[c.paciente_id]))}</b><small><span class="cita-hora">${hora(c.inicio)}</span> · ${esc([c.motivo, cat.D[c.doctor_id]?.nombre].filter(Boolean).join(' · '))}</small></div>
+          <div class="cita-acciones">${chip(etiqueta(ESTADOS_CITA, c.estado), colorDe(ESTADOS_CITA, c.estado))}
+          <button class="btn chico verde" data-wa="${c.id}" title="Recordatorio WhatsApp" aria-label="Enviar recordatorio por WhatsApp a ${esc(nombreCompleto(cat.P[c.paciente_id]))}">${icono('mensaje')}</button><button class="btn chico" data-cita="${c.id}">Abrir</button></div></div>`).join('')}</div>` : '<p class="sutil">No hay citas para hoy.</p>'}
       </div>
       <div class="tarjeta"><h2>Prospectos por contactar</h2>
         ${seguimiento.length ? `<div class="lista-simple">${seguimiento.map(p => `<div><div><b>${esc(p.nombre)}</b><br><small>${esc(p.interes || '')} · ${esc(p.origen || '')}</small></div><a class="btn chico" href="#/prospectos">Ver</a></div>`).join('')}</div>` : '<p class="sutil">Todo al día 🎉</p>'}
@@ -66,7 +66,6 @@ export async function render(el) {
     </div>`;
 
   $('#nueva', el).onclick = async () => { if (await editarCita(null, { inicio: proximaMediaHora() })) render(el); };
-  $('#salir2', el).onclick = salir;
   el.querySelectorAll('[data-cita]').forEach(b => b.onclick = async () => { if (await editarCita(citas.find(c => c.id === b.dataset.cita))) render(el); });
   el.querySelectorAll('[data-wa]').forEach(b => b.onclick = () => enviarRecordatorio(citas.find(c => c.id === b.dataset.wa), cat));
 }

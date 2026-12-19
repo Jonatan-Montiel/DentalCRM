@@ -3,17 +3,25 @@ import { sembrarDemo } from './seed.js';
 import { esc, toast, $, puede } from './ui.js';
 import { ROLES, etiqueta } from './catalogos.js';
 import { iniciarNativo, enlaceApk } from './nativo.js';
+import { icono } from './iconos.js';
 
 const RUTAS = [
-  { ruta: 'inicio', titulo: 'Inicio', ico: '📊', modulo: './vistas/dashboard.js', roles: ['admin', 'doctor', 'recepcion'] },
-  { ruta: 'agenda', titulo: 'Agenda', ico: '📅', modulo: './vistas/agenda.js', roles: ['admin', 'doctor', 'recepcion'] },
-  { ruta: 'pacientes', titulo: 'Pacientes', ico: '👥', modulo: './vistas/pacientes.js', roles: ['admin', 'doctor', 'recepcion'] },
+  { ruta: 'inicio', titulo: 'Inicio', modulo: './vistas/dashboard.js', roles: ['admin', 'doctor', 'recepcion'] },
+  { ruta: 'agenda', titulo: 'Agenda', modulo: './vistas/agenda.js', roles: ['admin', 'doctor', 'recepcion'] },
+  { ruta: 'pacientes', titulo: 'Pacientes', modulo: './vistas/pacientes.js', roles: ['admin', 'doctor', 'recepcion'] },
   { ruta: 'paciente', titulo: 'Paciente', modulo: './vistas/paciente.js', roles: ['admin', 'doctor', 'recepcion'], oculta: true },
-  { ruta: 'prospectos', titulo: 'Prospectos', ico: '🎯', modulo: './vistas/prospectos.js', roles: ['admin', 'doctor', 'recepcion'] },
-  { ruta: 'tratamientos', titulo: 'Tratamientos', ico: '🦷', modulo: './vistas/tratamientos.js', roles: ['admin', 'doctor', 'recepcion'] },
-  { ruta: 'pagos', titulo: 'Pagos', ico: '💳', modulo: './vistas/pagos.js', roles: ['admin', 'recepcion'] },
-  { ruta: 'config', titulo: 'Configuración', ico: '⚙️', modulo: './vistas/config.js', roles: ['admin'] }
+  { ruta: 'prospectos', titulo: 'Prospectos', modulo: './vistas/prospectos.js', roles: ['admin', 'doctor', 'recepcion'] },
+  { ruta: 'tratamientos', titulo: 'Tratamientos', modulo: './vistas/tratamientos.js', roles: ['admin', 'doctor', 'recepcion'] },
+  { ruta: 'pagos', titulo: 'Pagos', modulo: './vistas/pagos.js', roles: ['admin', 'recepcion'] },
+  { ruta: 'config', titulo: 'Configuración', modulo: './vistas/config.js', roles: ['admin'] },
+  { ruta: 'mas', titulo: 'Más', modulo: './vistas/mas.js', roles: ['admin', 'doctor', 'recepcion'], oculta: true }
 ];
+
+// Barra inferior (celular): cuatro secciones y "Más". Quien no ve Pagos tiene Tratamientos en su lugar.
+const visibles = () => RUTAS.filter(r => !r.oculta && r.roles.includes(db.usuario.rol));
+export const puedeVer = (ruta) => visibles().some(r => r.ruta === ruta);
+const enBarra = () => ['inicio', 'agenda', 'pacientes', puedeVer('pagos') ? 'pagos' : 'tratamientos'];
+export const rutasFueraDeBarra = () => visibles().filter(r => !enBarra().includes(r.ruta));
 
 function errorConexion(e) {
   document.getElementById('app').innerHTML = `<div class="cargando">Error al conectar: ${esc(e?.message || e)}<br><button class="btn" id="irdemo">Usar el modo demo</button> <button class="btn" id="reset">Restablecer conexión</button></div>`;
@@ -108,12 +116,12 @@ export async function salir() {
 // ---------- Layout y router ----------
 async function montar() {
   const clinica = await db.getConfig('clinica', {});
-  const visibles = RUTAS.filter(r => !r.oculta && r.roles.includes(db.usuario.rol));
+  const barra = enBarra();
   document.getElementById('app').innerHTML = `
     <aside class="lateral">
       <div class="marca"><span>🦷</span><div><b>${esc(clinica?.nombre || 'DentalCRM')}</b><small>${db.modo === 'local' ? 'Modo demo' : 'Conectado'}</small></div></div>
-      <nav>${visibles.map(r => `<a href="#/${r.ruta}" data-ruta="${r.ruta}"><span>${r.ico}</span><em>${r.titulo}</em></a>`).join('')}</nav>
-      <div class="usuario"><div><b>${esc(db.usuario.nombre)}</b><small>${esc(etiqueta(ROLES, db.usuario.rol))}</small></div><button class="btn-icono" id="bsalir" title="Salir">⎋</button></div>
+      <nav aria-label="Secciones">${visibles().map(r => `<a href="#/${r.ruta}" data-ruta="${r.ruta}" class="${barra.includes(r.ruta) ? '' : 'solo-escritorio'}"><span>${icono(r.ruta)}</span><em>${r.titulo}</em></a>`).join('')}<a href="#/mas" data-ruta="mas" class="solo-movil"><span>${icono('mas')}</span><em>Más</em></a></nav>
+      <div class="usuario"><div><b>${esc(db.usuario.nombre)}</b><small>${esc(etiqueta(ROLES, db.usuario.rol))}</small></div><button class="btn-icono" id="bsalir" title="Cerrar sesión" aria-label="Cerrar sesión">${icono('salir')}</button></div>
     </aside>
     <main><div id="vista"></div></main>`;
   $('#bsalir').onclick = salir;
@@ -126,7 +134,13 @@ async function navegar() {
   const [ruta = 'inicio', ...params] = location.hash.replace(/^#\/?/, '').split('/');
   const r = RUTAS.find(x => x.ruta === ruta) || RUTAS[0];
   if (!r.roles.includes(db.usuario.rol)) { location.hash = '#/inicio'; return; }
-  document.querySelectorAll('.lateral nav a').forEach(a => a.classList.toggle('activo', a.dataset.ruta === (r.oculta ? 'pacientes' : r.ruta)));
+  const actual = r.ruta === 'paciente' ? 'pacientes' : r.ruta;
+  document.querySelectorAll('.lateral nav a').forEach(a => {
+    // En celular, las secciones que no están en la barra marcan "Más"
+    const activo = a.dataset.ruta === actual || (a.dataset.ruta === 'mas' && !enBarra().includes(actual));
+    a.classList.toggle('activo', activo);
+    activo ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  });
   const cont = document.getElementById('vista');
   cont.innerHTML = '<div class="cargando">Cargando…</div>';
   try {

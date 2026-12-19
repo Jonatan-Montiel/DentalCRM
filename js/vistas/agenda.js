@@ -2,10 +2,10 @@ import { db } from '../db.js';
 import { esc, isoDia, hora, nombreCompleto, $ } from '../ui.js';
 import { catalogos, editarCita } from './comun.js';
 
-const ALTO = 36; // px por cada 30 minutos
 let estado = { dia: isoDia(), por: 'doctor' };
 
 export async function render(el) {
+  const ALTO = matchMedia('(max-width: 860px)').matches ? 44 : 36; // px por cada 30 minutos
   const cat = await catalogos();
   const clinica = await db.getConfig('clinica', {});
   const abre = clinica.hora_apertura ?? 8, cierra = clinica.hora_cierre ?? 20;
@@ -17,9 +17,9 @@ export async function render(el) {
   el.innerHTML = `
     <div class="cabecera"><div><h1>Agenda</h1><small>${diaTxt.charAt(0).toUpperCase() + diaTxt.slice(1)} · ${citas.filter(c => !['cancelada'].includes(c.estado)).length} citas</small></div>
       <div class="acciones">
-        <div class="agenda-nav"><button class="btn" id="ant">‹</button><button class="btn" id="hoy">Hoy</button><button class="btn" id="sig">›</button>
-        <input type="date" id="dia" value="${estado.dia}"></div>
-        <select id="por" style="width:auto"><option value="doctor" ${estado.por === 'doctor' ? 'selected' : ''}>Por doctor</option><option value="sillon" ${estado.por === 'sillon' ? 'selected' : ''}>Por sillón</option></select>
+        <div class="agenda-nav"><button class="btn" id="ant" aria-label="Día anterior">‹</button><button class="btn" id="hoy">Hoy</button><button class="btn" id="sig" aria-label="Día siguiente">›</button>
+        <input type="date" id="dia" aria-label="Día" value="${estado.dia}"></div>
+        <select id="por" aria-label="Ver por"><option value="doctor" ${estado.por === 'doctor' ? 'selected' : ''}>Por doctor</option><option value="sillon" ${estado.por === 'sillon' ? 'selected' : ''}>Por sillón</option></select>
         <button class="btn primario" id="nueva">+ Cita</button>
       </div></div>
     ${columnas.length ? `<div class="agenda" style="grid-template-columns:56px repeat(${columnas.length}, minmax(150px,1fr))">

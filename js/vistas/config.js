@@ -2,7 +2,14 @@ import { db, conexionActual, usarModoDemo, usarClinica } from '../db.js';
 import { esc, dinero, modal, formHtml, leerForm, toast, confirmar, fechaHora, chip, vacio, $ } from '../ui.js';
 import { ROLES, etiqueta } from '../catalogos.js';
 import { descargar } from '../nativo.js';
+import { icono } from '../iconos.js';
 
+// También las lista la pantalla "Más"; cada una abre en #/config/<id>
+export const GRUPOS_CONFIG = [
+  { titulo: 'Clínica', secciones: [['clinica', 'Datos de la clínica'], ['doctores', 'Doctores'], ['sillones', 'Sillones'], ['procedimientos', 'Procedimientos']] },
+  { titulo: 'Equipo y datos', secciones: [['usuarios', 'Usuarios'], ['datos', 'Datos y conexión'], ['bitacora', 'Bitácora']] }
+];
+const SECCIONES = GRUPOS_CONFIG.flatMap(g => g.secciones);
 let pestana = 'clinica';
 
 // Definición de catálogos simples (CRUD genérico)
@@ -30,12 +37,12 @@ const CATALOGOS = {
   }
 };
 
-export async function render(el) {
-  const tabs = [['clinica', 'Clínica'], ['doctores', 'Doctores'], ['sillones', 'Sillones'], ['procedimientos', 'Procedimientos'], ['usuarios', 'Usuarios'],
-    ['datos', 'Datos y conexión'], ['bitacora', 'Bitácora']];
-  el.innerHTML = `<div class="cabecera"><h1>Configuración</h1></div>
-    <div class="pestanas">${tabs.map(([k, t]) => `<button data-tab="${k}" class="${k === pestana ? 'activo' : ''}">${t}</button>`).join('')}</div><div id="cfg"></div>`;
-  el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { pestana = b.dataset.tab; render(el); });
+export async function render(el, [seccion] = []) {
+  if (SECCIONES.some(([k]) => k === seccion)) pestana = seccion;
+  el.innerHTML = `<div class="cabecera solo-escritorio"><h1>Configuración</h1></div>
+    <div class="cabecera con-regreso solo-movil"><a class="btn-icono" href="#/mas" aria-label="Regresar a Más">${icono('regresa')}</a><h1>${SECCIONES.find(([k]) => k === pestana)[1]}</h1></div>
+    <div class="pestanas solo-escritorio">${SECCIONES.map(([k, t]) => `<button data-tab="${k}" class="${k === pestana ? 'activo' : ''}">${t}</button>`).join('')}</div><div id="cfg"></div>`;
+  el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { location.hash = `#/config/${b.dataset.tab}`; });
   const c = $('#cfg', el);
   const recargar = () => render(el);
   if (CATALOGOS[pestana]) return catalogo(c, pestana, recargar);

@@ -1,0 +1,26 @@
+12-21 04:42:47.344   521   552 I ActivityManager: Start proc 3395:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {mx.dentalcrm.app/org.chromium.content.app.SandboxedProcessService0:0}
+12-21 04:42:47.415  3395  3395 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-21 04:42:47.766  3249  3422 E chromium: [ERROR:simple_index_file.cc(302)] Could not create a directory to hold the index file
+12-21 04:42:48.102  3249  3490 I DCUpd   : remota=7 instalada=7
+12-21 04:42:48.337  3249  3249 I DentalCRM: Cargando desde https://jonatan-montiel.github.io/DentalCRM/
+12-21 04:42:48.388   521   552 I ActivityManager: Start proc 3540:com.google.android.webview:webview_apk/u0a134 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-21 04:42:49.397  3540  3656 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:48)
+12-21 04:43:03.912  4506  4506 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-21 04:43:03.930  4506  4506 I AndroidRuntime: Using default boot image
+12-21 04:43:03.930  4506  4506 I AndroidRuntime: Leaving lock profiling enabled
+12-21 04:43:04.050  4506  4506 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-21 04:43:04.115  4506  4506 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-21 04:43:05.241  4506  4506 D AndroidRuntime: Shutting down VM
+12-21 04:43:08.181  4685  4685 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-21 04:43:08.187  4685  4685 I AndroidRuntime: Using default boot image
+12-21 04:43:08.188  4685  4685 I AndroidRuntime: Leaving lock profiling enabled
+12-21 04:43:08.235  4685  4685 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-21 04:43:08.265  4685  4685 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-21 04:43:09.298  4685  4685 D AndroidRuntime: Shutting down VM
+12-21 04:43:16.581  4131  4984 I cr_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@81ac295
+12-21 04:43:16.876  5014  5014 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-21 04:43:16.892  5014  5014 I AndroidRuntime: Using default boot image
+12-21 04:43:16.892  5014  5014 I AndroidRuntime: Leaving lock profiling enabled
+12-21 04:43:17.089  5014  5014 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-21 04:43:17.184  5014  5014 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-21 04:43:18.252  5014  5014 D AndroidRuntime: Shutting down VM

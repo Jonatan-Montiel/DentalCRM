@@ -127,6 +127,7 @@ async function montar() {
   $('#bsalir').onclick = salir;
   window.onhashchange = navegar;
   navegar();
+  actualizacionAutomatica();
 }
 
 let vistaActual = null;
@@ -156,6 +157,67 @@ async function navegar() {
   }
 }
 export function recargarVista() { navegar(); }
+
+// ---------- Actualización automática (como en ale-meses) ----------
+// Con la app abierta, la pantalla se pone al día sola cuando otra persona cambia algo.
+// Toda escritura pasa por la bitácora, así que basta revisar su último registro.
+// No repinta mientras hay una ventana abierta o se está escribiendo: espera a que se pueda.
+const CADA = 20000;
+let firma = null, pendiente = false, revisando = false, temporizador = null;
+
+async function leerFirma() {
+  const { data, error } = await db.sb.from('bitacora').select('id, creado').order('creado', { ascending: false }).limit(1);
+  if (error) throw error;
+  return data[0] ? `${data[0].creado}|${data[0].id}` : '';
+}
+
+function ocupado() {
+  if (document.getElementById('modal')) return true;
+  const a = document.activeElement;
+  if (a && a.closest?.('#vista') && (a.matches('input, textarea, select') || a.isContentEditable)) return true;
+  return !!String(window.getSelection?.() || '').trim();
+}
+
+async function revisar() {
+  if (revisando || document.hidden || !db.usuario || navigator.onLine === false) return;
+  revisando = true;
+  try {
+    const nueva = await leerFirma();
+    if (firma !== null && nueva !== firma) pendiente = true;
+    firma = nueva;
+    if (pendiente && !ocupado()) { pendiente = false; await repintar(); }
+  } catch (e) { /* sin red o sesión vencida: se reintenta en la siguiente vuelta */ }
+  finally { revisando = false; }
+}
+
+// Vuelve a pintar la pantalla actual sin "Cargando…" y sin mover lo que se está viendo
+async function repintar() {
+  const cont = document.getElementById('vista');
+  if (!cont || !vistaActual) return;
+  const y = window.scrollY;
+  const desplazados = [...cont.querySelectorAll('*')].map((el, i) => [i, el.scrollLeft, el.scrollTop]).filter(([, l, t]) => l || t);
+  const [, ...params] = location.hash.replace(/^#\/?/, '').split('/');
+  try {
+    vistaActual.destruir?.();
+    await vistaActual.render(cont, params.map(decodeURIComponent));
+  } catch (e) { console.error(e); return; }
+  const todos = cont.querySelectorAll('*');
+  for (const [i, l, t] of desplazados) if (todos[i]) { todos[i].scrollLeft = l; todos[i].scrollTop = t; }
+  window.scrollTo(0, y);
+}
+
+export function actualizacionAutomatica() {
+  if (db.modo !== 'supabase' || temporizador) return;
+  // Lo que guarda esta persona ya se pinta solo: solo se toma la firma nueva
+  db.onChange(() => { setTimeout(() => leerFirma().then(f => { firma = f; }).catch(() => {}), 1500); });
+  temporizador = setInterval(revisar, CADA);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) revisar(); });
+  window.addEventListener('online', revisar);
+  // Si quedó algo pendiente por una ventana abierta, se pinta al cerrarla
+  new MutationObserver(() => { if (pendiente && !ocupado()) { pendiente = false; repintar(); } })
+    .observe(document.body, { childList: true });
+  revisar();
+}
 export { puede };
 
 iniciarNativo();

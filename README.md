@@ -83,6 +83,7 @@ Los cambios se hacen en el código, no desde la app, para mantener el sistema li
 ### Integraciones incluidas
 
 - **`captura-prospecto`:** endpoint público para formularios web, Facebook Lead Ads (vía Zapier, Make o n8n), etc. Evita duplicados y asigna doctor.
+- **`admin-usuarios`:** el administrador crea la cuenta de acceso de cada usuario o le cambia la contraseña desde Configuración → Usuarios, sin entrar al panel de Supabase. Ya está desplegada (con verificación de JWT).
 - **`recordatorios-whatsapp`:** recordatorios automáticos un día antes con WhatsApp Cloud API (plantilla aprobada por Meta) y programación con `pg_cron`.
 - **WhatsApp manual:** botón de recordatorio con un toque (wa.me).
 - **Calendario:** exportación `.ics` desde cada cita.

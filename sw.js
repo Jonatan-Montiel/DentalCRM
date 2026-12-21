@@ -1,5 +1,5 @@
 // Service worker: permite instalar la app y abrirla sin conexión (modo demo).
-const VERSION = 'dentalcrm-v5';
+const VERSION = 'dentalcrm-v6';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/db.js', 'js/reglas.js', 'js/ui.js', 'js/catalogos.js', 'js/seed.js', 'js/nativo.js', 'js/iconos.js',

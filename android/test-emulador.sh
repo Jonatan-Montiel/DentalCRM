@@ -13,7 +13,7 @@ for i in 1 2 3 4 5; do
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml $OUT/u.xml >/dev/null 2>&1
   grep -qE 'text="(Probar|Usar) el modo demo"' $OUT/u.xml && break; sleep 2
 done
-d=$(grep -oE 'text="(Probar|Usar) el modo demo"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' $OUT/u.xml | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr -d '[]' | tr ',' ' ')
+d=$(grep -oE 'text="(Probar|Usar) el modo demo"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' $OUT/u.xml | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   ')
 set -- $d; if [ -n "$1" ]; then adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); else echo "SIN BOTON DEMO" > $OUT/demo.txt; fi
 sleep 6
 adb exec-out screencap -p > $OUT/1b-demo.png
@@ -23,7 +23,7 @@ for i in 1 2 3 4 5; do
   grep -q 'Modo demo' $OUT/u.xml && break; sleep 2
 done
 grep -q 'Modo demo' $OUT/u.xml || echo "NO LLEGO A LA PANTALLA DEMO" >> $OUT/demo.txt
-b=$(grep -o 'password="true"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' $OUT/u.xml | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr -d '[]' | tr ',' ' ')
+b=$(grep -o 'password="true"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' $OUT/u.xml | head -1 | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | tr '[],' '   ')
 set -- $b; [ -n "$1" ] && adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 ))
 sleep 1; adb shell input text 1234; adb shell input keyevent 66
 sleep 6

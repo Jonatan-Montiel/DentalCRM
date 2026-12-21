@@ -55,20 +55,62 @@ async function catalogo(c, ent, recargar) {
   if (ent === 'usuarios') def.campos.find(f => f.clave === 'doctor_id').opciones = (await db.list('doctores')).map(d => ({ v: d.id, t: d.nombre }));
   c.innerHTML = `<div class="tarjeta"><div class="cabecera"><h2>${def.titulo}${def.limite ? ` <small>(${regs.length}/${def.limite})</small>` : ''}</h2><button class="btn primario" id="nuevo" ${def.limite && regs.length >= def.limite ? 'disabled title="Límite del plan alcanzado"' : ''}>+ Agregar</button></div>
     ${regs.length ? `<div class="tabla-wrap"><table><thead><tr>${def.enc.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${regs.map(r => `<tr class="clic" data-id="${r.id}">${def.cols(r).map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : vacio('Sin registros')}</div>`;
+  // En modo Supabase, Usuarios también maneja la cuenta de acceso (correo y contraseña) en vez del PIN
+  const conCuenta = ent === 'usuarios' && db.modo === 'supabase';
+  const camposDe = (r) => !conCuenta ? def.campos : [
+    ...def.campos.filter(f => f.clave !== 'pin').map(f => f.clave === 'email' ? { ...f, etiqueta: 'Correo para entrar', requerido: true } : f),
+    ...(r ? [] : [{ clave: 'contrasena', etiqueta: 'Contraseña (mínimo 8)', tipo: 'password', requerido: true }])
+  ];
   const editar = (r) => modal({
-    titulo: r ? `Editar` : `Agregar`, cuerpo: formHtml(def.campos, r || {}),
+    titulo: r ? `Editar` : `Agregar`, cuerpo: formHtml(camposDe(r), r || {}),
     acciones: [...(r ? [{ texto: '🗑', clase: 'chico', onClick: async () => { if (await confirmar('¿Eliminar registro?')) { await db.remove(ent, r.id); recargar(); } } }] : []),
+      ...(conCuenta && r?.email ? [{ texto: 'Cambiar contraseña', onClick: () => { cambiarContrasena(r); return true; } }] : []),
       { texto: 'Cancelar' }, {
         texto: 'Guardar', clase: 'primario', onClick: async (m) => {
-          const d = leerForm(m, def.campos);
+          const d = leerForm(m, camposDe(r));
           if (ent === 'usuarios' && r && !d.pin) delete d.pin;
-          r ? await db.update(ent, r.id, d) : await db.create(ent, d);
-          toast('Guardado'); recargar();
+          if (conCuenta) d.email = String(d.email).trim().toLowerCase();
+          const contrasena = d.contrasena; delete d.contrasena;
+          if (conCuenta && contrasena && contrasena.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres');
+          const guardado = r ? await db.update(ent, r.id, d) : await db.create(ent, d);
+          if (conCuenta && contrasena) {
+            try { await cuentaAcceso(guardado.email, contrasena); }
+            catch (e) { toast(`Se guardó el usuario, pero no su acceso: ${e.message}. Usa "Cambiar contraseña".`, 'error'); recargar(); return; }
+          }
+          toast(contrasena ? 'Usuario y acceso creados' : 'Guardado'); recargar();
         }
       }]
   });
   $('#nuevo', c).onclick = () => editar(null);
   c.querySelectorAll('[data-id]').forEach(tr => tr.onclick = () => editar(regs.find(r => r.id === tr.dataset.id)));
+}
+
+// Crea la cuenta de acceso o le pone contraseña nueva (función admin-usuarios en Supabase)
+async function cuentaAcceso(email, password) {
+  const { data, error } = await db.sb.functions.invoke('admin-usuarios', { body: { email, password } });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error || msg; } catch { }
+    throw new Error(msg);
+  }
+  return data;
+}
+
+function cambiarContrasena(u) {
+  setTimeout(() => modal({
+    titulo: `Contraseña de ${u.nombre}`,
+    cuerpo: `<p class="sutil" style="margin:0 0 12px">${esc(u.email)} · Si aún no tiene cuenta para entrar, se crea con esta contraseña.</p>` +
+      formHtml([{ clave: 'p1', etiqueta: 'Contraseña nueva (mínimo 8)', tipo: 'password', requerido: true }, { clave: 'p2', etiqueta: 'Repítela', tipo: 'password', requerido: true }]),
+    acciones: [{ texto: 'Cancelar' }, {
+      texto: 'Guardar contraseña', clase: 'primario', onClick: async (m) => {
+        const f = m.querySelector('form');
+        if (f.p1.value.length < 8) throw new Error('Debe tener al menos 8 caracteres');
+        if (f.p1.value !== f.p2.value) throw new Error('Las contraseñas no coinciden');
+        const r = await cuentaAcceso(u.email, f.p1.value);
+        toast(r?.creada ? 'Cuenta creada' : 'Contraseña cambiada');
+      }
+    }]
+  }), 0);
 }
 
 async function clinica(c) {

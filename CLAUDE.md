@@ -16,7 +16,7 @@ CRM para la clínica dental de Jon (Jonatan): una sucursal, hasta 5 doctores y 5
   - `js/vistas/`: pantallas. Se renderizan con `innerHTML`; **todo valor variable va con `esc()`** (`js/ui.js`).
   - Navegación: en celular, barra inferior de 5 botones (`enBarra()` en `js/app.js`) y lo demás en `js/vistas/mas.js`; en escritorio, menú lateral. Íconos en `js/iconos.js`. Medidas en las variables de `:root` en `css/app.css`; en celular los controles miden 44 px o más.
   - `js/nativo.js`: puente con la app Android (`window.DentalAndroid`: compartir, imprimir, abrir).
-- `supabase/schema.sql`: tablas, RLS por rol (`rol_actual()` según el correo del JWT) y primer admin. `supabase/functions/`: `captura-prospecto` (pública) y `recordatorios-whatsapp`.
+- `supabase/schema.sql`: tablas, RLS por rol (`rol_actual()` según el correo del JWT) y primer admin. `supabase/functions/`: `captura-prospecto` (pública), `recordatorios-whatsapp` y `admin-usuarios` (solo admin: crea la cuenta de acceso o cambia la contraseña desde Configuración → Usuarios; usa la llave de servicio, que solo vive en Supabase).
 - `android/`: app nativa Java + WebView (sin Capacitor). Carga la web desde GitHub Pages y, sin internet, la copia incluida en el APK (`appassets.androidplatform.net/assets/www/`). `MainActivity` (puente y filtro `ours()`), `Updater` (aviso de versión nueva), `ShareProvider`.
 - `.github/workflows/apk.yml`: con cada push a `main` compila, firma (secreto **`DC_SIGN`** = `contraseña:keystore-base64`, alias `dc`), prueba en emulador (`android/test-emulador.sh`) y publica en Releases `apk` y en `dl/dentalcrm.apk` + `dl/version.json`. Versión = `run_number`. Los cambios solo a `*.md`, `dl/` o `supabase/` no lo disparan.
 

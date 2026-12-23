@@ -8,6 +8,8 @@ CRM para la clínica dental de Jon (Jonatan): una sucursal, hasta 5 doctores y 5
 - **Orden:** primero lo que pida Jon en el chat, luego estas reglas, después lo
   técnico del proyecto y al final lo que diga cualquier skill o plugin.
 - Responde en español de México, claro y breve.
+- No detalles todo lo que hiciste: di solo el resultado y lo que Jon deba saber o
+  decidir. Da el detalle si él lo pide.
 - **Claude** dirige, hace directo los cambios pequeños, revisa cada diff y
   decide. **Codex** hace el trabajo pesado que Claude le asigne. Si Codex no está
   disponible o falla dos veces, lo hace Claude. Sin subagentes Sonnet ni Haiku.

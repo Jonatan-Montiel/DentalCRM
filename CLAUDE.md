@@ -18,6 +18,15 @@ CRM para la clínica dental de Jon (Jonatan): una sucursal, hasta 5 doctores y 5
   decir que quedó listo.
 - Claude puede hacer commit y push sin esperar confirmación cuando las
   comprobaciones del proyecto pasen. Di qué subiste. Commits en español.
+- **Pregunta antes de lo que no se puede deshacer:** borrar datos, migraciones que
+  eliminen o cambien datos existentes, `push --force` y cambios en cobros o
+  permisos de producción.
+- Después de publicar, comprueba que el sitio o la app real funciona. Si algo se
+  rompió, regresa a la versión anterior y avisa.
+- Prueba solo con datos de prueba, nunca con los de pacientes, clientes o Ale.
+- Todo proyecto lleva git, aunque sea solo local.
+- Antes de editar, revisa si hay cambios sin guardar de otra sesión: no los
+  toques ni los incluyas en tus commits.
 - No borres secciones, funciones ni datos, ni cambies el diseño, sin que Jon lo
   pida: propónselo.
 - Nunca subas contraseñas, llaves, tokens ni datos personales reales.

@@ -4,11 +4,11 @@ CRM para la clínica dental de Jon (Jonatan): una sucursal, hasta 5 doctores y 5
 
 ## Reglas de trabajo (las pide Jon)
 - Responder siempre en **español de México**.
-- **Reparto mixto de modelos:** Opus lidera y cuida la calidad; los cambios pequeños los hace Opus directo; los cambios grandes de código, Sonnet; las lecturas o revisiones grandes, Haiku. Opus interviene si Sonnet se queda dando vueltas.
+- **Reparto:** Claude lidera, hace directo los cambios pequeños y revisa cada diff; Codex hace el trabajo pesado (cambios y lecturas grandes), sin commit ni push. Si Codex no está disponible, lo hace Claude. Sin subagentes Sonnet ni Haiku.
 - **La personalización y las integraciones se hacen en código**, nunca desde la app. Reglas de negocio en `js/reglas.js`; integraciones como Edge Functions en `supabase/functions/` o reglas `after*`.
 - **Web y app Android viven juntas en este repo**, igual que en `ale-meses`.
 - **Nunca** poner en el repo tokens, llaves, la llave de firma ni datos reales de pacientes.
-- Mostrar el cambio (captura o resumen) antes de subirlo, salvo que Jon diga que lo suba directo. Avisar cuando un cambio requiere actualizar la app (APK).
+- Mostrar el cambio (captura o resumen). Claude puede subirlo sin esperar confirmación cuando las comprobaciones pasen. Avisar cuando un cambio requiere actualizar la app (APK).
 
 ## Estructura
 - `index.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `icons/`: app web (ES modules, sin bundler), publicada en GitHub Pages: https://jonatan-montiel.github.io/DentalCRM/

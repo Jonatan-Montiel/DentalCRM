@@ -10,6 +10,11 @@ CRM para la clínica dental de Jon (Jonatan): una sucursal, hasta 5 doctores y 5
 - Responde en español de México, claro y breve.
 - No detalles todo lo que hiciste: di solo el resultado y lo que Jon deba saber o
   decidir. Da el detalle si él lo pide.
+- **Textos que pida Jon** (correos, mensajes, documentos, publicaciones): deben
+  sonar naturales, como escritos por una persona, no por IA. Frases directas y
+  palabras comunes; sin rayas largas (—), relleno, frases hechas ni conclusiones
+  obvias, y sin listas, negritas o emojis que no hagan falta. Reléelos antes de
+  entregarlos y corrige lo que suene a IA.
 - **Claude** dirige, hace directo los cambios pequeños, revisa cada diff y
   decide. **Codex** hace el trabajo pesado que Claude le asigne. Si Codex no está
   disponible o falla dos veces, lo hace Claude. Sin subagentes Sonnet ni Haiku.

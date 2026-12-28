@@ -35,6 +35,9 @@ CRM para la clínica dental de Jon (Jonatan): una sucursal, hasta 5 doctores y 5
 - No envíes nada en nombre de Jon (correos, mensajes) sin su aprobación.
 - Si algo tiene costo adicional a los planes que Jon ya paga, no lo utilices.
   Busca una opción gratis o avísale.
+- **Spec Kit** (`specify`) está instalado: Claude decide cuándo usarlo, solo para
+  un proyecto nuevo o una función grande que convenga especificar por escrito.
+  Sin extensiones de terceros y sin datos reales en sus archivos.
 <!-- reglas-comunes: fin -->
 
 ## Reglas de este proyecto

@@ -15,6 +15,8 @@ CRM para la clínica dental de Jon (Jonatan): una sucursal, hasta 5 doctores y 5
   palabras comunes; sin rayas largas (—), relleno, frases hechas ni conclusiones
   obvias, y sin listas, negritas o emojis que no hagan falta. Reléelos antes de
   entregarlos y corrige lo que suene a IA.
+  Usa siempre la skill `humanizer:humanizer` cuando Jon pida una respuesta para
+  dársela a otra persona, aunque sea corta o la vaya a pegar en un chat.
 - **Codex en pausa** desde el 2026-12-29 hasta que Jon avise: todo lo hace Claude.
   No le asignes nada; lo que estas reglas digan de Codex aplica cuando vuelva.
 - **Claude** dirige, hace directo los cambios pequeños, revisa cada diff y

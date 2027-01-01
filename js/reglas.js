@@ -20,9 +20,12 @@ async function dentroDeHorario(registro, anterior) {
   }
 }
 
+// Los pagos no se eliminan: se cancelan con motivo y dejan de contar
+export const vigentes = (pagos) => pagos.filter(p => !p.cancelado);
+
 // Un tratamiento está liquidado cuando sus pagos cubren el total
 async function estaLiquidado(t) {
-  const pagado = (await db.list('pagos', { tratamiento_id: t.id })).reduce((s, p) => s + Number(p.monto || 0), 0);
+  const pagado = vigentes(await db.list('pagos', { tratamiento_id: t.id })).reduce((s, p) => s + Number(p.monto || 0), 0);
   return pagado > 0 && pagado >= Number(t.total || 0);
 }
 async function revisarLiquidado(registro, anterior) {
@@ -33,6 +36,8 @@ async function revisarLiquidado(registro, anterior) {
     if (liquidado !== !!t.liquidado) await db.update('tratamientos', id, { liquidado }, { sinTriggers: true });
   }
 }
+
+export const puedeCorregir = (nota) => nota.autor_id ? nota.autor_id === db.usuario?.id : db.usuario?.rol === 'admin';
 
 const REGLAS = {
   citas: { beforeInsert: [dentroDeHorario], beforeUpdate: [dentroDeHorario] },
@@ -66,6 +71,12 @@ const REGLAS = {
         if (doctores[0]) registro.doctor_id = doctores[0].id;
       }
     ]
+  },
+
+  // Quién escribió la nota: solo esa persona la corrige (la base también lo exige)
+  notas_clinicas: {
+    beforeInsert: [async (registro) => { registro.autor_id = db.usuario?.id; }],
+    beforeUpdate: [async (registro, anterior) => { if (!puedeCorregir(anterior)) throw new ErrorValidacion('Solo quien escribió la nota puede corregirla. Agrega una nota nueva.'); }]
   },
 
   pagos: { afterInsert: [revisarLiquidado], afterUpdate: [revisarLiquidado], afterDelete: [revisarLiquidado] }

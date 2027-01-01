@@ -1,12 +1,14 @@
 import { db } from '../db.js';
-import { esc, dinero, hora, isoDia, chip, nombreCompleto, $ } from '../ui.js';
+import { esc, dinero, fecha, hora, isoDia, chip, nombreCompleto, $ } from '../ui.js';
 import { ESTADOS_CITA, ETAPAS_TRATAMIENTO, etiqueta, colorDe } from '../catalogos.js';
 import { catalogos, editarCita, enviarRecordatorio, saldosPorCobrar } from './comun.js';
+import { vigentes } from '../reglas.js';
 import { icono } from '../iconos.js';
 
 export async function render(el) {
   const cat = await catalogos();
-  const [citas, pagos, trats, prospectos] = await Promise.all([db.list('citas'), db.list('pagos'), db.list('tratamientos'), db.list('prospectos')]);
+  const [citas, todos, trats, prospectos] = await Promise.all([db.list('citas'), db.list('pagos'), db.list('tratamientos'), db.list('prospectos')]);
+  const pagos = vigentes(todos);
   const hoy = isoDia();
   const esDoctor = db.usuario.rol === 'doctor';
   const mias = (c) => !esDoctor || c.doctor_id === db.usuario.doctor_id;
@@ -34,9 +36,15 @@ export async function render(el) {
   const seguimiento = prospectos.filter(p => !['convertido', 'perdido'].includes(p.etapa) && (!p.proximo_contacto || p.proximo_contacto <= hoy)).slice(0, 6);
 
   const saludo = new Date().getHours() < 12 ? 'Buenos días' : new Date().getHours() < 19 ? 'Buenas tardes' : 'Buenas noches';
+  // Respaldo: el plan gratis de la base no los hace, así que se le recuerda al administrador cada semana
+  let respaldo = '';
+  if (db.modo === 'supabase' && db.usuario.rol === 'admin' && cat.pacientes.length) {
+    const ult = await db.getConfig('ultimo_respaldo');
+    if (!ult || Date.now() - new Date(ult) > 7 * 864e5) respaldo = `<div class="alerta" style="margin:0 0 14px">${ult ? `El último respaldo es del ${fecha(ult)}.` : 'Aún no hay ningún respaldo de la clínica.'} <a href="#/config/datos">Hacer respaldo</a></div>`;
+  }
   el.innerHTML = `
     <div class="cabecera"><div><h1>${saludo}, ${esc(db.usuario.nombre.split(' ')[0])}</h1><small>${new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
-      <div class="acciones"><button class="btn primario" id="nueva">+ Nueva cita</button></div></div>
+      <div class="acciones"><button class="btn primario" id="nueva">+ Nueva cita</button></div></div>${respaldo}
     <div class="grid-kpi">
       <div class="kpi"><small>Citas hoy</small><b>${citasHoy.length}</b><span>${citasHoy.filter(c => c.estado === 'confirmada').length} confirmadas</span></div>
       ${db.usuario.rol !== 'doctor' ? `<div class="kpi"><small>Ingresos del mes</small><b>${dinero(ingresosMes)}</b><span>${pagos.filter(p => String(p.fecha).startsWith(mes)).length} pagos</span></div>` : ''}

@@ -1,4 +1,6 @@
-import { db, conexionActual, usarModoDemo, usarClinica } from '../db.js';
+import { db, usarModoDemo, usarClinica } from '../db.js';
+import { salir } from '../app.js';
+import { cifrar, descifrar, estaCifrado } from '../cifrado.js';
 import { mensajeError, esc, dinero, modal, formHtml, leerForm, toast, confirmar, fechaHora, chip, vacio, $ } from '../ui.js';
 import { ROLES, etiqueta } from '../catalogos.js';
 import { descargar } from '../nativo.js';
@@ -59,22 +61,26 @@ async function catalogo(c, ent, recargar) {
   const conCuenta = ent === 'usuarios' && db.modo === 'supabase';
   const camposDe = (r) => !conCuenta ? def.campos : [
     ...def.campos.filter(f => f.clave !== 'pin').map(f => f.clave === 'email' ? { ...f, etiqueta: 'Correo para entrar', requerido: true } : f),
-    ...(r ? [] : [{ clave: 'contrasena', etiqueta: 'Contraseña (mínimo 8)', tipo: 'password', requerido: true }])
+    ...(r ? [] : [{ clave: 'contrasena', etiqueta: 'Contraseña (mínimo 10)', tipo: 'password', requerido: true }])
   ];
   const editar = (r) => modal({
     titulo: r ? `Editar` : `Agregar`, cuerpo: formHtml(camposDe(r), r || {}),
     acciones: [...(r ? [{ texto: '🗑', clase: 'chico', onClick: async () => { if (await confirmar('¿Eliminar registro?')) { await db.remove(ent, r.id); recargar(); } } }] : []),
       ...(conCuenta && r?.email ? [{ texto: 'Cambiar contraseña', onClick: () => { cambiarContrasena(r); return true; } }] : []),
+      ...(conCuenta && r?.cuenta_id && r.rol !== 'recepcion' && r.id !== db.usuario.id ? [{ texto: 'Quitar segundo paso', onClick: async () => {
+        if (!(await confirmar(`Úsalo si ${r.nombre} perdió su teléfono. La próxima vez que entre configurará uno nuevo.`))) return;
+        await cuentaAcceso({ usuario_id: r.id, quitar_segundo_paso: true }); toast('Segundo paso quitado');
+      } }] : []),
       { texto: 'Cancelar' }, {
         texto: 'Guardar', clase: 'primario', onClick: async (m) => {
           const d = leerForm(m, camposDe(r));
           if (ent === 'usuarios' && r && !d.pin) delete d.pin;
           if (conCuenta) d.email = String(d.email).trim().toLowerCase();
           const contrasena = d.contrasena; delete d.contrasena;
-          if (conCuenta && contrasena && contrasena.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres');
+          if (conCuenta && contrasena && contrasena.length < 10) throw new Error('La contraseña debe tener al menos 10 caracteres');
           const guardado = r ? await db.update(ent, r.id, d) : await db.create(ent, d);
           if (conCuenta && contrasena) {
-            try { await cuentaAcceso(guardado.email, contrasena); }
+            try { await cuentaAcceso({ usuario_id: guardado.id, password: contrasena }); }
             catch (e) { toast(`Se guardó el usuario, pero no su acceso: ${e.message}. Usa "Cambiar contraseña".`, 'error'); recargar(); return; }
           }
           toast(contrasena ? 'Usuario y acceso creados' : 'Guardado'); recargar();
@@ -86,8 +92,8 @@ async function catalogo(c, ent, recargar) {
 }
 
 // Crea la cuenta de acceso o le pone contraseña nueva (función admin-usuarios en Supabase)
-async function cuentaAcceso(email, password) {
-  const { data, error } = await db.sb.functions.invoke('admin-usuarios', { body: { email, password } });
+async function cuentaAcceso(body) {
+  const { data, error } = await db.sb.functions.invoke('admin-usuarios', { body });
   if (error) {
     let msg = error.message;
     try { msg = (await error.context.json()).error || msg; } catch { }
@@ -100,13 +106,13 @@ function cambiarContrasena(u) {
   setTimeout(() => modal({
     titulo: `Contraseña de ${u.nombre}`,
     cuerpo: `<p class="sutil" style="margin:0 0 12px">${esc(u.email)} · Si aún no tiene cuenta para entrar, se crea con esta contraseña.</p>` +
-      formHtml([{ clave: 'p1', etiqueta: 'Contraseña nueva (mínimo 8)', tipo: 'password', requerido: true }, { clave: 'p2', etiqueta: 'Repítela', tipo: 'password', requerido: true }]),
+      formHtml([{ clave: 'p1', etiqueta: 'Contraseña nueva (mínimo 10)', tipo: 'password', requerido: true }, { clave: 'p2', etiqueta: 'Repítela', tipo: 'password', requerido: true }]),
     acciones: [{ texto: 'Cancelar' }, {
       texto: 'Guardar contraseña', clase: 'primario', onClick: async (m) => {
         const f = m.querySelector('form');
-        if (f.p1.value.length < 8) throw new Error('Debe tener al menos 8 caracteres');
+        if (f.p1.value.length < 10) throw new Error('Debe tener al menos 10 caracteres');
         if (f.p1.value !== f.p2.value) throw new Error('Las contraseñas no coinciden');
-        const r = await cuentaAcceso(u.email, f.p1.value);
+        const r = await cuentaAcceso({ usuario_id: u.id, password: f.p1.value });
         toast(r?.creada ? 'Cuenta creada' : 'Contraseña cambiada');
       }
     }]
@@ -129,32 +135,68 @@ async function clinica(c) {
   };
 }
 
+// Pide una contraseña en una ventana. Resuelve null si se cancela.
+function pedirContrasena({ titulo, texto, repetir, boton }) {
+  return new Promise(res => modal({
+    titulo, alCerrar: () => res(null),
+    cuerpo: `<p class="sutil" style="margin:0 0 12px">${esc(texto)}</p>` + formHtml([{ clave: 'p1', etiqueta: `Contraseña del respaldo${repetir ? ' (mínimo 12)' : ''}`, tipo: 'password', requerido: true },
+      ...(repetir ? [{ clave: 'p2', etiqueta: 'Repítela', tipo: 'password', requerido: true }] : [])]),
+    acciones: [{ texto: 'Cancelar', onClick: () => res(null) }, {
+      texto: boton, clase: 'primario', onClick: (m) => {
+        const f = m.querySelector('form');
+        if (repetir && f.p1.value.length < 12) throw new Error('Debe tener al menos 12 caracteres');
+        if (repetir && f.p1.value !== f.p2.value) throw new Error('Las contraseñas no coinciden');
+        res(f.p1.value);
+      }
+    }]
+  }));
+}
+
 async function datos(c) {
-  const conexion = conexionActual() || {};
+  const local = db.modo === 'local';
+  const ultimo = local ? null : await db.getConfig('ultimo_respaldo');
   c.innerHTML = `<div class="tarjeta"><h2>Base de datos</h2>
-      <p class="sutil">Modo actual: <b>${db.modo === 'local' ? 'Demo (datos en este navegador)' : 'Supabase'}</b>. Para datos reales de pacientes conecta Supabase (ver README).</p>
-      <div class="form-grid"><div class="campo completo"><label>URL del proyecto</label><input id="sburl" placeholder="https://xxxx.supabase.co" value="${esc(conexion.url || '')}"></div>
-      <div class="campo completo"><label>Anon key (pública)</label><input id="sbkey" value="${esc(conexion.anonKey || '')}"></div></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">${db.modo === 'supabase' ? '<button class="btn" id="sbdes">Volver a demo</button>' : ''}<button class="btn primario" id="sbcon">Conectar</button></div></div>
-    <div class="tarjeta"><h2>Respaldo</h2><p class="sutil">Descarga todos los datos en JSON. Haz respaldos frecuentes si usas el modo demo.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primario" id="exp">⬇ Exportar respaldo</button>
-    ${db.modo === 'local' ? '<label class="btn">⬆ Importar respaldo<input type="file" id="imp" accept=".json" hidden></label><button class="btn peligro" id="reset">Reiniciar demo</button>' : ''}</div></div>`;
-  $('#sbcon', c).onclick = () => {
-    const url = $('#sburl', c).value.trim(), anonKey = $('#sbkey', c).value.trim();
-    if (!url || !anonKey) return toast('Captura URL y anon key', 'error');
-    localStorage.setItem('dentalcrm_conexion', JSON.stringify({ url, anonKey }));
-    usarClinica(); location.reload();
+      <p class="sutil">Modo actual: <b>${local ? 'Demo (datos en este navegador)' : 'Base de la clínica'}</b>.${local ? ' No guardes aquí datos reales de pacientes.' : ''}</p>
+      <div style="display:flex;justify-content:flex-end"><button class="btn" id="modo">${local ? 'Ir a la base de la clínica' : 'Ir al modo demo'}</button></div></div>
+    <div class="tarjeta"><h2>Respaldo</h2><p class="sutil">Descarga todos los datos en un archivo cifrado con una contraseña que tú eliges. Guárdalo fuera de esta computadora. Sin esa contraseña nadie puede abrirlo, tampoco tú.${local ? '' : ` Último respaldo: <b>${ultimo ? esc(fechaHora(ultimo)) : 'ninguno'}</b>.`}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primario" id="exp">⬇ Hacer respaldo</button>
+    <label class="btn">⬆ Restaurar respaldo<input type="file" id="imp" accept=".json" hidden></label>${local ? '<button class="btn peligro" id="reset">Reiniciar demo</button>' : ''}</div></div>`;
+  $('#modo', c).onclick = async () => {
+    if (local) { usarClinica(); return location.reload(); }
+    usarModoDemo(); salir();
   };
-  $('#sbdes', c)?.addEventListener('click', () => { usarModoDemo(); location.reload(); });
-  $('#exp', c).onclick = async () => {
-    const d = await db.exportAll();
-    descargar(`dentalcrm_respaldo_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d, null, 2), 'application/json');
+  $('#exp', c).onclick = async (e) => {
+    const contrasena = await pedirContrasena({ titulo: 'Hacer respaldo', texto: 'Anótala en un lugar seguro: la vas a necesitar para restaurar.', repetir: true, boton: 'Descargar' });
+    if (!contrasena) return;
+    const boton = e.target; boton.disabled = true;
+    try {
+      await db.registrarExportacion('Respaldo completo');
+      const archivo = await cifrar(await db.exportAll(), contrasena);
+      await descargar(`dentalcrm_respaldo_${new Date().toISOString().slice(0, 10)}.json`, archivo, 'application/json');
+      if (!local) await db.setConfig('ultimo_respaldo', new Date().toISOString());
+      toast('Respaldo listo');
+    } catch (err) { toast(mensajeError(err), 'error'); }
+    finally { boton.disabled = false; }
   };
-  $('#imp', c)?.addEventListener('change', async (e) => {
-    const f = e.target.files[0]; if (!f) return;
-    if (!(await confirmar('Esto reemplaza todos los datos actuales. ¿Continuar?'))) return;
-    await db.importAll(JSON.parse(await f.text())); toast('Respaldo importado'); setTimeout(() => location.reload(), 600);
-  });
+  $('#imp', c).onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      let d; try { d = JSON.parse(await f.text()); } catch { throw new Error('Ese archivo no es un respaldo de DentalCRM'); }
+      if (estaCifrado(d)) {
+        const contrasena = await pedirContrasena({ titulo: 'Restaurar respaldo', texto: 'Escribe la contraseña con la que se hizo este respaldo.', boton: 'Abrir' });
+        if (!contrasena) return;
+        d = await descifrar(d, contrasena);
+      }
+      if (!Array.isArray(d?.pacientes) || Object.values(d).some(t => !Array.isArray(t))) throw new Error('Ese archivo no es un respaldo de DentalCRM');
+      if (!(await confirmar(local ? 'Esto reemplaza todos los datos de este navegador. ¿Continuar?' : `El respaldo tiene ${d.pacientes.length} pacientes. Se agrega lo que falte; lo que ya existe no cambia. ¿Continuar?`))) return;
+      toast('Restaurando… no cierres esta pantalla');
+      const r = await db.importAll(d);
+      const mal = Object.entries(r?.falla || {});
+      if (mal.length) return toast(`Se agregaron ${r.agregados} registros, pero no entraron: ${mal.map(([t, n]) => `${n} de ${t}`).join(', ')}`, 'error');
+      toast(r ? `Respaldo restaurado: ${r.agregados} registros agregados` : 'Respaldo restaurado');
+      setTimeout(() => location.reload(), 1500);
+    } catch (err) { toast(mensajeError(err), 'error'); }
+  };
   $('#reset', c)?.addEventListener('click', async () => {
     if (!(await confirmar('Se borrarán todos los datos de este navegador y se cargarán los de ejemplo.'))) return;
     localStorage.removeItem('dentalcrm_v1'); sessionStorage.clear(); location.reload();

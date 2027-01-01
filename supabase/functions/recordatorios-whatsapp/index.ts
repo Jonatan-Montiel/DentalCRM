@@ -1,5 +1,7 @@
 // Edge Function: envía recordatorios automáticos por WhatsApp Cloud API (Meta) para las citas de mañana.
+// Despliegue:  supabase functions deploy recordatorios-whatsapp --no-verify-jwt
 // Secretos necesarios (supabase secrets set ...):
+//   RECORDATORIOS_CLAVE  clave larga y aleatoria, solo para la tarea programada (no uses la llave de servicio)
 //   WHATSAPP_TOKEN       token permanente de tu app de Meta
 //   WHATSAPP_PHONE_ID    ID del número de WhatsApp Business
 //   WHATSAPP_TEMPLATE    nombre de la plantilla aprobada (ej. recordatorio_cita) con 4 variables:
@@ -7,14 +9,15 @@
 // Programación diaria (SQL Editor, requiere extensiones pg_cron y pg_net):
 //   select cron.schedule('recordatorios', '0 17 * * *', $$
 //     select net.http_post(url := 'https://TU-PROYECTO.supabase.co/functions/v1/recordatorios-whatsapp',
-//       headers := '{"Authorization": "Bearer TU_SERVICE_ROLE_KEY"}'::jsonb) $$);
+//       headers := '{"x-clave": "TU_RECORDATORIOS_CLAVE"}'::jsonb) $$);
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 
 const TZ = 'America/Mexico_City';
 
 Deno.serve(async (req) => {
-  // Solo la tarea programada, que manda la llave de servicio. La verificación de JWT no basta: la anon key es pública.
-  if (req.headers.get('authorization') !== `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`) return new Response('No autorizado', { status: 401 });
+  // Solo la tarea programada, que manda su propia clave
+  const clave = Deno.env.get('RECORDATORIOS_CLAVE');
+  if (!clave || req.headers.get('x-clave') !== clave) return new Response('No autorizado', { status: 401 });
 
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const token = Deno.env.get('WHATSAPP_TOKEN');

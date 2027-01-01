@@ -2,6 +2,7 @@ import { db } from '../db.js';
 import { esc, edad, nombreCompleto, fecha, fechaHora, dinero, chip, vacio, modal, formHtml, leerForm, toast, isoDia, confirmar, puede, mensajeError, $ } from '../ui.js';
 import { ESTADOS_CITA, ETAPAS_TRATAMIENTO, etiqueta, colorDe } from '../catalogos.js';
 import { catalogos, antecedentesDe, saldosPorCobrar, editarPaciente, editarCita, editarPago, editarTratamiento, linkWhatsApp, enviarRecordatorio } from './comun.js';
+import { vigentes, puedeCorregir } from '../reglas.js';
 import { icono } from '../iconos.js';
 import { renderOdontograma, avisarBorrador } from './odontograma.js';
 
@@ -11,10 +12,11 @@ export async function render(el, [id]) {
   const p = await db.get('pacientes', id);
   if (!p) { el.innerHTML = vacio('Paciente no encontrado', '<a class="btn" href="#/pacientes">Volver</a>'); return; }
   const cat = await catalogos();
-  const [citas, trats, pagos, notas, bitacora] = await Promise.all([
+  const [citas, trats, todosPagos, notas, bitacora] = await Promise.all([
     db.list('citas', { paciente_id: id }), db.list('tratamientos', { paciente_id: id }),
     db.list('pagos', { paciente_id: id }), db.list('notas_clinicas', { paciente_id: id }), db.list('bitacora', { registro_id: id })
   ]);
+  const pagos = vigentes(todosPagos);
   const clinico = puede('admin', 'doctor');
   const antecedentes = clinico ? (await antecedentesDe(id))?.texto ?? p.antecedentes : '';
   const saldo = saldosPorCobrar(trats, pagos).reduce((s, x) => s + x.saldo, 0);
@@ -22,7 +24,7 @@ export async function render(el, [id]) {
   const totalTrat = trats.filter(t => !['presupuesto', 'rechazado'].includes(t.etapa)).reduce((s, t) => s + Number(t.total || 0), 0);
   const totalPag = pagos.reduce((s, x) => s + Number(x.monto), 0);
   const tabs = [['resumen', 'Resumen'], ...(clinico ? [['expediente', `Expediente (${notas.length})`], ['odontograma', 'Odontograma']] : []),
-    ['tratamientos', `Tratamientos (${trats.length})`], ['pagos', `Pagos (${pagos.length})`], ['citas', `Citas (${citas.length})`], ['historial', 'Historial']];
+    ['tratamientos', `Tratamientos (${trats.length})`], ['pagos', `Pagos (${todosPagos.length})`], ['citas', `Citas (${citas.length})`], ['historial', 'Historial']];
   if (!tabs.some(t => t[0] === pestana)) pestana = 'resumen';
   const iniciales = (p.nombre?.[0] || '') + (p.apellidos?.[0] || '');
 
@@ -56,7 +58,7 @@ export async function render(el, [id]) {
     expediente() {
       notas.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
       c.innerHTML = `<div class="cabecera"><h2>Notas de evolución (SOAP)</h2><button class="btn primario" id="nn">+ Nota clínica</button></div>
-        ${notas.length ? notas.map(n => `<div class="tarjeta"><div class="cabecera" style="margin-bottom:8px"><div><b>${fecha(n.fecha)}</b> · ${esc(cat.D[n.doctor_id]?.nombre || '')}<br><small>${esc(n.motivo || '')}</small></div><button class="btn chico" data-nota="${esc(n.id)}">Editar</button></div>
+        ${notas.length ? notas.map(n => `<div class="tarjeta"><div class="cabecera" style="margin-bottom:8px"><div><b>${fecha(n.fecha)}</b> · ${esc(cat.D[n.doctor_id]?.nombre || '')}<br><small>${esc(n.motivo || '')}</small></div>${puedeCorregir(n) ? `<button class="btn chico" data-nota="${esc(n.id)}">Editar</button>` : ''}</div>
           <div class="datos-lista">${[['S · Subjetivo', n.subjetivo], ['O · Objetivo / exploración', n.objetivo], ['A · Diagnóstico', n.diagnostico], ['P · Plan', n.plan]].map(([k, v]) => `<div><small>${k}</small><span style="white-space:pre-wrap">${esc(v || '—')}</span></div>`).join('')}</div>
           ${n.ta || n.fc ? `<p class="sutil" style="margin:10px 0 0">TA ${esc(n.ta || '—')} · FC ${esc(n.fc || '—')}</p>` : ''}</div>`).join('') : vacio('Sin notas clínicas')}`;
       $('#nn', c).onclick = () => editarNota(null);
@@ -73,13 +75,13 @@ export async function render(el, [id]) {
       c.querySelectorAll('[data-t]').forEach(r => r.onclick = async () => { if (await editarTratamiento(trats.find(t => t.id === r.dataset.t))) recargar(); });
     },
     pagos() {
-      pagos.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+      todosPagos.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
       c.innerHTML = `<div class="cabecera"><h2>Pagos · ${dinero(totalPag)}</h2>${puede('admin', 'recepcion') ? '<button class="btn primario" id="np">+ Pago</button>' : ''}</div>
-        ${pagos.length ? `<div class="tarjeta"><div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Método</th><th class="num">Monto</th></tr></thead><tbody>
-        ${pagos.map(x => `<tr class="clic" tabindex="0" data-tecla data-p="${esc(x.id)}"><td>${fecha(x.fecha + 'T12:00')}</td><td>${esc(trats.find(t => t.id === x.tratamiento_id)?.titulo || x.notas || '—')}${x.facturado ? ' ' + chip('CFDI', 'azul') : ''}</td><td>${esc(x.metodo)}</td><td class="num"><b>${dinero(x.monto)}</b></td></tr>`).join('')}
+        ${todosPagos.length ? `<div class="tarjeta"><div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Método</th><th class="num">Monto</th></tr></thead><tbody>
+        ${todosPagos.map(x => `<tr class="clic" tabindex="0" data-tecla data-p="${esc(x.id)}"><td>${fecha(x.fecha + 'T12:00')}</td><td>${esc(trats.find(t => t.id === x.tratamiento_id)?.titulo || x.notas || '—')}${x.facturado ? ' ' + chip('CFDI', 'azul') : ''}${x.cancelado ? ' ' + chip('Cancelado', 'rojo') : ''}</td><td>${esc(x.metodo)}</td><td class="num"><b${x.cancelado ? ' style="text-decoration:line-through"' : ''}>${dinero(x.monto)}</b></td></tr>`).join('')}
         </tbody></table></div></div>` : vacio('Sin pagos')}`;
       $('#np', c)?.addEventListener('click', async () => { if (await editarPago(null, { paciente_id: id, fecha: isoDia() })) recargar(); });
-      if (puede('admin', 'recepcion')) c.querySelectorAll('[data-p]').forEach(r => r.onclick = async () => { if (await editarPago(pagos.find(x => x.id === r.dataset.p))) recargar(); });
+      if (puede('admin', 'recepcion')) c.querySelectorAll('[data-p]').forEach(r => r.onclick = async () => { if (await editarPago(todosPagos.find(x => x.id === r.dataset.p))) recargar(); });
     },
     citas() {
       citas.sort((a, b) => b.inicio.localeCompare(a.inicio));

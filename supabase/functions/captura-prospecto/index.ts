@@ -3,6 +3,7 @@
 // Uso:         POST https://TU-PROYECTO.supabase.co/functions/v1/captura-prospecto
 //              { "nombre": "...", "telefono": "...", "email": "...", "origen": "Facebook", "interes": "Ortodoncia" }
 // Obligatorio: define el secreto CAPTURA_TOKEN y envíalo en el header x-token. Sin él no se acepta nada.
+// El token va en el servidor que envía (Zapier, Make, n8n o tu backend). Nunca en el JavaScript de una página: ahí cualquiera lo ve.
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 
 const cors = {
@@ -39,6 +40,11 @@ Deno.serve(async (req) => {
     await sb.from('prospectos').update({ notas: `${existente.notas ?? ''}\n[${new Date().toISOString().slice(0, 10)}] Volvió a escribir: ${interes ?? ''}`.trim().slice(-4000) }).eq('id', existente.id);
     return json({ ok: true, id: existente.id, duplicado: true });
   }
+
+  // Tope contra envíos masivos: una clínica no recibe tantos prospectos en una hora
+  const { count, error: errTope } = await sb.from('prospectos').select('id', { count: 'exact', head: true })
+    .gte('creado', new Date(Date.now() - 3600_000).toISOString());
+  if (errTope || (count ?? 0) >= 30) return json({ error: 'Demasiados envíos, intenta más tarde' }, 429);
 
   // Asignación round-robin al doctor con menos prospectos abiertos
   const { data: doctores } = await sb.from('doctores').select('id').eq('activo', true);

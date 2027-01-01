@@ -1,11 +1,11 @@
 // Service worker: permite instalar la app y abrirla sin conexión (los datos de la clínica sí necesitan internet).
-const VERSION = 'dentalcrm-v9';
+const VERSION = 'dentalcrm-v10';
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/mudanza.js', 'js/app.js', 'js/db.js', 'js/reglas.js', 'js/ui.js', 'js/catalogos.js', 'js/seed.js', 'js/nativo.js', 'js/iconos.js', 'js/vendor/supabase.js',
+  'js/mudanza.js', 'js/app.js', 'js/db.js', 'js/reglas.js', 'js/ui.js', 'js/catalogos.js', 'js/seed.js', 'js/nativo.js', 'js/iconos.js', 'js/cifrado.js', 'js/inactividad.js', 'js/vendor/supabase.js',
   'js/vistas/agenda.js', 'js/vistas/comun.js', 'js/vistas/config.js', 'js/vistas/dashboard.js', 'js/vistas/kanban.js', 'js/vistas/mas.js',
   'js/vistas/odontograma.js', 'js/vistas/paciente.js', 'js/vistas/pacientes.js', 'js/vistas/pagos.js',
-  'js/vistas/prospectos.js', 'js/vistas/tratamientos.js', 'icons/icon-192.png', 'icons/icon-512.png'
+  'js/vistas/prospectos.js', 'js/vistas/segundo-paso.js', 'js/vistas/tratamientos.js', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

@@ -2,6 +2,7 @@
 import { db } from '../db.js';
 import { modal, formHtml, leerForm, toast, puede, esc, dinero, nombreCompleto, fecha, hora, isoDia, confirmar, $ } from '../ui.js';
 import { descargar, imprimirHtml, abrirExterno } from '../nativo.js';
+import { vigentes } from '../reglas.js';
 import { ETAPAS_PROSPECTO, ETAPAS_TRATAMIENTO, ESTADOS_CITA, ORIGENES, METODOS_PAGO } from '../catalogos.js';
 
 export async function catalogos() {
@@ -19,7 +20,7 @@ const opsActivos = (lista, actual) => opsDe(lista.filter(x => x.activo !== false
 
 // Saldo por tratamiento: aceptados, en curso y terminados menos los pagos ligados a cada uno
 export function saldosPorCobrar(trats, pagos) {
-  const pagado = {}; pagos.forEach(p => { if (p.tratamiento_id) pagado[p.tratamiento_id] = (pagado[p.tratamiento_id] || 0) + Number(p.monto); });
+  const pagado = {}; vigentes(pagos).forEach(p => { if (p.tratamiento_id) pagado[p.tratamiento_id] = (pagado[p.tratamiento_id] || 0) + Number(p.monto); });
   return trats.filter(t => ['aceptado', 'en_tratamiento', 'terminado'].includes(t.etapa))
     .map(t => ({ t, saldo: Number(t.total || 0) - (pagado[t.id] || 0) })).filter(x => x.saldo > 0);
 }
@@ -221,6 +222,8 @@ export async function convertirProspecto(pr) {
 export async function editarPago(pago = null, defaults = {}) {
   const cat = await catalogos();
   const trats = await db.list('tratamientos');
+  // Recepción no cambia el dinero de un pago ya registrado: lo cancela y registra otro
+  const fijo = !!pago && (!!pago.cancelado || !puede('admin'));
   const campos = [
     { clave: 'paciente_id', etiqueta: 'Paciente', tipo: 'select', requerido: true, ancho: 'completo', opciones: opsDe(cat.pacientes, nombreCompleto) },
     { clave: 'tratamiento_id', etiqueta: 'Tratamiento (opcional)', tipo: 'select', ancho: 'completo', opciones: trats.map(t => ({ v: t.id, t: `${t.titulo} · ${nombreCompleto(cat.P[t.paciente_id])}` })) },
@@ -233,10 +236,11 @@ export async function editarPago(pago = null, defaults = {}) {
   ];
   return new Promise(res => {
     const m = modal({
-      titulo: pago ? 'Pago' : 'Registrar pago', alCerrar: () => res(null), cuerpo: formHtml(campos, pago || defaults),
-      acciones: [
-        ...(pago ? [{ texto: '🗑', clase: 'chico', onClick: async () => { if (await confirmar('¿Eliminar pago?')) { await db.remove('pagos', pago.id); res(true); } } }] : []),
-        { texto: 'Cancelar', onClick: () => res(null) },
+      titulo: pago ? 'Pago' : 'Registrar pago', alCerrar: () => res(null),
+      cuerpo: (pago?.cancelado ? `<div class="alerta" style="margin:0 0 12px">Cancelado el ${fecha(pago.cancelado)}${pago.cancelado_por ? ' por ' + esc(pago.cancelado_por) : ''}: ${esc(pago.cancelado_motivo || '')}</div>` : fijo ? '<p class="sutil" style="margin:0 0 12px">Para corregir el monto, la fecha, el método o el paciente, cancela este pago y registra otro.</p>' : '') + formHtml(campos, pago || defaults),
+      acciones: pago?.cancelado ? [{ texto: 'Cerrar', onClick: () => res(null) }] : [
+        ...(pago ? [{ texto: 'Cancelar pago', clase: 'peligro', onClick: () => { setTimeout(() => cancelarPago(pago).then(res), 0); } }] : []),
+        { texto: pago ? 'Cerrar' : 'Cancelar', onClick: () => res(null) },
         {
           texto: 'Guardar', clase: 'primario', onClick: async (m) => {
             const datos = leerForm(m, campos);
@@ -247,11 +251,27 @@ export async function editarPago(pago = null, defaults = {}) {
           }
         }]
     });
+    if (fijo) for (const k of pago.cancelado ? campos.map(c => c.clave) : ['paciente_id', 'monto', 'metodo', 'fecha']) m.querySelector(`[name=${k}]`).disabled = true;
     // Filtrar tratamientos por paciente
     const sp = m.querySelector('[name=paciente_id]'), st = m.querySelector('[name=tratamiento_id]');
     const filtrar = () => { for (const o of st.options) if (o.value) o.hidden = trats.find(t => t.id === o.value)?.paciente_id !== sp.value; };
     sp.addEventListener('change', () => { st.value = ''; filtrar(); }); filtrar();
   });
+}
+
+function cancelarPago(pago) {
+  return new Promise(res => modal({
+    titulo: 'Cancelar pago', alCerrar: () => res(null),
+    cuerpo: `<p style="margin:0 0 12px">El pago de ${dinero(pago.monto)} deja de contar, pero se queda en la lista con el motivo y tu nombre. No se puede deshacer.</p>` + formHtml([{ clave: 'motivo', etiqueta: 'Motivo', requerido: true, ancho: 'completo' }]),
+    acciones: [{ texto: 'Regresar', onClick: () => res(null) }, {
+      texto: 'Cancelar pago', clase: 'peligro', onClick: async (m) => {
+        const motivo = m.querySelector('[name=motivo]').value.trim();
+        if (!motivo) throw new Error('Escribe el motivo');
+        await db.update('pagos', pago.id, { cancelado: new Date().toISOString(), cancelado_motivo: motivo, cancelado_por: db.usuario.nombre });
+        toast('Pago cancelado'); res(true);
+      }
+    }]
+  }));
 }
 
 // ---------- Tratamiento / presupuesto ----------
@@ -284,8 +304,8 @@ export async function editarTratamiento(t = null, defaults = {}) {
     const m = modal({
       titulo: t ? 'Plan de tratamiento' : 'Nuevo presupuesto', ancho: 'ancho', cuerpo, alCerrar: () => res(null),
       acciones: [
-        ...(t ? [{ texto: '🗑', clase: 'chico', onClick: async () => { if (await confirmar('¿Eliminar tratamiento?')) { await db.remove('tratamientos', t.id); res(true); } } },
-        { texto: '🖨 Imprimir', onClick: () => { imprimirPresupuesto({ ...t, items }, cat); return false; } }] : []),
+        ...(t && (puede('admin') || ['presupuesto', 'rechazado'].includes(t.etapa)) ? [{ texto: '🗑', clase: 'chico', onClick: async () => { if (await confirmar('¿Eliminar tratamiento?')) { await db.remove('tratamientos', t.id); res(true); } } }] : []),
+        ...(t ? [{ texto: '🖨 Imprimir', onClick: () => { imprimirPresupuesto({ ...t, items }, cat); return false; } }] : []),
         { texto: 'Cancelar', onClick: () => res(null) },
         {
           texto: 'Guardar', clase: 'primario', onClick: async (mm) => {

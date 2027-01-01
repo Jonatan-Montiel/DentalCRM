@@ -16,5 +16,5 @@ export async function render(el) {
     ${puedeVer('config') ? GRUPOS_CONFIG.map(g => grupo(g.titulo, g.secciones.map(([id, t]) => fila(`#/config/${id}`, id, t)).join(''))).join('') : ''}
     ${grupo('Tu cuenta', `<div class="fila quieta">${icono('doctores')}<span>${esc(db.usuario.nombre)}<small>${esc(etiqueta(ROLES, db.usuario.rol))} · ${db.modo === 'local' ? 'Modo demo' : 'Conectado'}</small></span></div>
       <button class="fila" id="salirMas">${icono('salir')}<span>Cerrar sesión</span></button>`)}`;
-  $('#salirMas', el).onclick = salir;
+  $('#salirMas', el).onclick = () => salir();
 }

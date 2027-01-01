@@ -32,7 +32,7 @@ export async function sembrarDemo({ ejemplos = true } = {}) {
 
   await db.create('usuarios', { nombre: 'Administrador', rol: 'admin', pin: '1234', email: '' }, s);
   await db.create('usuarios', { nombre: 'Recepción', rol: 'recepcion', pin: '0000', email: '' }, s);
-  await db.create('usuarios', { nombre: d1.nombre, rol: 'doctor', pin: '1111', doctor_id: d1.id, email: '' }, s);
+  const u1 = await db.create('usuarios', { nombre: d1.nombre, rol: 'doctor', pin: '1111', doctor_id: d1.id, email: '' }, s);
 
   const P = {};
   for (const [clave, nombre, precio, duracion_min, categoria] of PROCS) P[clave] = await db.create('procedimientos', { clave, nombre, precio, duracion_min, categoria }, s);
@@ -83,7 +83,7 @@ export async function sembrarDemo({ ejemplos = true } = {}) {
   await db.create('pagos', { paciente_id: pacientes[2].id, tratamiento_id: null, monto: 2100, metodo: 'Transferencia', fecha: pago(-40), referencia: '', notas: 'Mensualidad' }, s);
 
   await db.create('odontogramas', { paciente_id: pacientes[1].id, tipo: 'adulto', dientes: { '36': { estado: 'endodoncia', caras: { O: 'caries' } }, '18': { estado: 'ausente', caras: {} }, '24': { caras: { O: 'obturacion', M: 'obturacion' } } } }, s);
-  await db.create('notas_clinicas', { paciente_id: pacientes[1].id, doctor_id: d3.id, fecha: pago(-10), motivo: 'Dolor en molar inferior izquierdo', subjetivo: 'Dolor espontáneo nocturno de 5 días', objetivo: 'Caries profunda en 36, percusión positiva', diagnostico: 'Pulpitis irreversible 36', plan: 'Endodoncia y corona', ta: '120/80', fc: '72' }, s);
+  await db.create('notas_clinicas', { autor_id: u1.id, paciente_id: pacientes[1].id, doctor_id: d3.id, fecha: pago(-10), motivo: 'Dolor en molar inferior izquierdo', subjetivo: 'Dolor espontáneo nocturno de 5 días', objetivo: 'Caries profunda en 36, percusión positiva', diagnostico: 'Pulpitis irreversible 36', plan: 'Endodoncia y corona', ta: '120/80', fc: '72' }, s);
 }
 
 function isoDiaLocal(d) { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); }

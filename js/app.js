@@ -1,9 +1,11 @@
-import { db, usarModoDemo, usarClinica, guardada } from './db.js';
+import { db, usarModoDemo, usarClinica } from './db.js';
 import { sembrarDemo } from './seed.js';
-import { esc, toast, $, puede, mensajeError } from './ui.js';
+import { esc, toast, $, puede, mensajeError, cerrarModal } from './ui.js';
 import { ROLES, etiqueta } from './catalogos.js';
 import { iniciarNativo, enlaceApk } from './nativo.js';
 import { icono } from './iconos.js';
+import { segundoPaso } from './vistas/segundo-paso.js';
+import { vigilarInactividad, vencida, marcarUso } from './inactividad.js';
 import { avisarBorrador, olvidarBorradores } from './vistas/odontograma.js';
 
 const RUTAS = [
@@ -25,9 +27,9 @@ const enBarra = () => ['inicio', 'agenda', 'pacientes', puedeVer('pagos') ? 'pag
 export const rutasFueraDeBarra = () => visibles().filter(r => !enBarra().includes(r.ruta));
 
 function errorConexion(e) {
-  document.getElementById('app').innerHTML = `<div class="cargando">Error al conectar: ${esc(mensajeError(e))}<br><button class="btn" id="irdemo">Usar el modo demo</button> <button class="btn" id="reset">Restablecer conexión</button></div>`;
+  document.getElementById('app').innerHTML = `<div class="cargando">Error al conectar: ${esc(mensajeError(e))}<br><button class="btn" id="irdemo">Usar el modo demo</button> <button class="btn" id="reset">Reintentar</button></div>`;
   document.getElementById('irdemo').onclick = () => { usarModoDemo(); location.reload(); };
-  document.getElementById('reset').onclick = () => { localStorage.removeItem('dentalcrm_conexion'); usarClinica(); location.reload(); };
+  document.getElementById('reset').onclick = () => { usarClinica(); location.reload(); };
 }
 
 async function iniciar() {
@@ -45,6 +47,7 @@ async function arrancar() {
   if (db.modo === 'supabase') {
     const { data } = await db.sb.auth.getSession();
     if (!data.session) db.usuario = null;
+    if (db.usuario && vencida()) return salir(SIN_USO);
     if (db.usuario) await db.revisarBase();
   }
   await (db.usuario ? montar() : login());
@@ -53,6 +56,8 @@ async function arrancar() {
 // ---------- Login ----------
 async function login() {
   const app = document.getElementById('app');
+  const aviso = sessionStorage.getItem('dentalcrm_aviso');
+  if (aviso) { sessionStorage.removeItem('dentalcrm_aviso'); toast(aviso, 'error'); }
   // En Supabase la configuración solo se puede leer con sesión
   const clinica = db.modo === 'local' ? await db.getConfig('clinica', {}) : null;
   if (db.modo === 'local') {
@@ -65,11 +70,9 @@ async function login() {
         <div class="campo completo"><label for="lpin">PIN</label><input id="lpin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Demo: 1234 admin · 0000 recepción · 1111 doctor"></div>
         <button class="btn primario completo">Entrar</button>
       </form><button class="btn completo" id="irclinica" style="margin-top:8px">Usar la base de la clínica</button>
-      ${guardada() ? '<button class="btn completo" id="irfija" style="margin-top:8px">Borrar la conexión guardada en este equipo</button>' : ''}
       <div id="apk" class="form-grid" style="margin-top:12px"></div></div></div>`;
     enlaceApk().then(h => { const el = $('#apk'); if (el) el.innerHTML = h; });
     $('#irclinica').onclick = () => { usarClinica(); location.reload(); };
-    $('#irfija')?.addEventListener('click', () => { localStorage.removeItem('dentalcrm_conexion'); usarClinica(); location.reload(); });
     $('#flogin').onsubmit = (e) => {
       e.preventDefault();
       const u = usuarios.find(x => x.id === e.target.u.value);
@@ -94,13 +97,21 @@ async function login() {
         const { error } = await db.sb.auth.signInWithPassword({ email: e.target.email.value, password: e.target.pass.value });
         if (error) throw error;
         await db.revisarBase();
-        const [perfil] = await db.list('usuarios', { email: e.target.email.value.toLowerCase() });
-        if (!perfil) throw new Error('Tu usuario no tiene perfil en la tabla usuarios');
+        // La base dice quién es según su cuenta, y si le falta el segundo paso
+        const { data: acceso, error: errAcceso } = await db.sb.rpc('mi_acceso'); if (errAcceso) throw errAcceso;
+        if (!acceso) throw new Error('Tu cuenta no está dada de alta en la clínica. Avisa al administrador.');
+        if (acceso.falta_segundo_paso && !(await segundoPaso(app))) { await olvidarSesion(); return login(); }
+        const { data: { session } } = await db.sb.auth.getSession();
+        const [perfil] = await db.list('usuarios', { cuenta_id: session.user.id });
+        if (!perfil) throw new Error('No se pudo leer tu perfil. Intenta entrar otra vez.');
         db.usuario = perfil;
         // Primera vez: carga configuración inicial (sin pacientes de ejemplo)
-        if (!(await db.getConfig('clinica'))) await sembrarDemo({ ejemplos: false });
+        if (perfil.rol === 'admin' && !(await db.getConfig('clinica'))) await sembrarDemo({ ejemplos: false });
         entrar(perfil);
-      } catch (err) { db.usuario = null; toast(mensajeError(err), 'error'); }
+      } catch (err) {
+        db.usuario = null; await olvidarSesion(); toast(mensajeError(err), 'error');
+        if (!document.getElementById('flogin')) login();
+      }
       finally { boton.disabled = false; }
     };
   }
@@ -110,17 +121,31 @@ function entrar(u) {
   const { pin, ...seguro } = u;
   db.usuario = seguro;
   sessionStorage.setItem('dentalcrm_usuario', JSON.stringify({ origen: db.origen, perfil: seguro }));
+  marcarUso();
   location.hash = '#/inicio';
   montar();
 }
 
-export async function salir() {
+const SIN_USO = 'Cerramos la sesión porque no hubo actividad en 15 minutos';
+// Cierra la sesión en la base y siempre borra la llave de este equipo, aunque no haya internet
+async function olvidarSesion() {
+  const limpiar = () => Object.keys(sessionStorage).filter(k => k.startsWith('sb-')).forEach(k => sessionStorage.removeItem(k));
+  try { await Promise.race([db.sb.auth.signOut({ scope: 'local' }), new Promise(r => setTimeout(r, 3000))]); } catch { }
+  limpiar();
+}
+export async function salir(aviso) {
   sessionStorage.removeItem('dentalcrm_usuario');
   db.usuario = null;
   window.onhashchange = null;
   olvidarBorradores();
-  if (db.modo === 'supabase') await db.sb.auth.signOut();
-  login();
+  if (db.modo !== 'supabase') return login();
+  // Quita de la vista los datos de inmediato y recarga para que tampoco queden en la memoria de la página
+  cerrarModal();
+  document.getElementById('app').innerHTML = '<div class="cargando">Cerrando sesión…</div>';
+  await olvidarSesion();
+  if (typeof aviso === 'string') sessionStorage.setItem('dentalcrm_aviso', aviso);
+  history.replaceState(null, '', location.pathname);
+  location.reload();
 }
 
 // ---------- Layout y router ----------
@@ -134,10 +159,11 @@ async function montar() {
       <div class="usuario"><div><b>${esc(db.usuario.nombre)}</b><small>${esc(etiqueta(ROLES, db.usuario.rol))}</small></div><button class="btn-icono" id="bsalir" title="Cerrar sesión" aria-label="Cerrar sesión">${icono('salir')}</button></div>
     </aside>
     <main><div id="vista"></div></main>`;
-  $('#bsalir').onclick = salir;
+  $('#bsalir').onclick = () => salir();
   window.onhashchange = navegar;
   navegar();
   actualizacionAutomatica();
+  if (db.modo === 'supabase') vigilarInactividad(() => salir(SIN_USO));
 }
 
 let vistaActual = null;

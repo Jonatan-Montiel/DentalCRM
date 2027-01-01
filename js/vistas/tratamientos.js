@@ -2,6 +2,7 @@ import { db } from '../db.js';
 import { esc, dinero, nombreCompleto, $ } from '../ui.js';
 import { ETAPAS_TRATAMIENTO } from '../catalogos.js';
 import { catalogos, editarTratamiento } from './comun.js';
+import { vigentes } from '../reglas.js';
 import { kanban } from './kanban.js';
 
 export async function render(el) {
@@ -9,7 +10,7 @@ export async function render(el) {
   let trats = await db.list('tratamientos');
   if (db.usuario.rol === 'doctor' && db.usuario.doctor_id) trats = trats.filter(t => t.doctor_id === db.usuario.doctor_id);
   const pagos = await db.list('pagos');
-  const pagado = {}; pagos.forEach(p => { if (p.tratamiento_id) pagado[p.tratamiento_id] = (pagado[p.tratamiento_id] || 0) + Number(p.monto); });
+  const pagado = {}; vigentes(pagos).forEach(p => { if (p.tratamiento_id) pagado[p.tratamiento_id] = (pagado[p.tratamiento_id] || 0) + Number(p.monto); });
   const suma = (l) => dinero(l.reduce((s, t) => s + Number(t.total || 0), 0));
 
   el.innerHTML = `

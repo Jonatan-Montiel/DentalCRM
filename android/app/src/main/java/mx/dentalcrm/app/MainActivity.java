@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         sp = getSharedPreferences("dc", MODE_PRIVATE);
+        borrarCompartidos();
         assets = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
@@ -187,7 +188,13 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); if (wv != null) wv.saveState(o); }
-    @Override protected void onResume() { super.onResume(); Updater.check(this); }
+    @Override protected void onResume() { super.onResume(); borrarCompartidos(); Updater.check(this); }
+
+    /** Los archivos exportados solo se guardan el rato que otra app tarda en leerlos (Drive, WhatsApp, correo). */
+    void borrarCompartidos() {
+        File[] fs = new File(getCacheDir(), "share").listFiles();
+        if (fs != null) for (File f : fs) if (System.currentTimeMillis() - f.lastModified() > 10 * 60 * 1000L) f.delete();
+    }
 
     static String nombreSeguro(String n) {
         String s = n == null ? "archivo" : n.toLowerCase().replaceAll("[^a-z0-9._-]", "_");

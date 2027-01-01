@@ -14,7 +14,7 @@ Funciona en web (Vercel), como PWA y como **app Android**.
 | Agenda | Actividades | Vista por doctor o por sillón, validación de empalmes, recordatorio WhatsApp, .ics |
 | Expediente | — | Notas SOAP con signos vitales (solo doctores y admin) |
 | Odontograma | — | FDI adulto/infantil, condiciones por cara y por diente, notas por pieza |
-| Pagos | — | Abonos por tratamiento, métodos, CFDI, exportación CSV |
+| Pagos | — | Abonos por tratamiento, cancelación con motivo, métodos, CFDI, exportación CSV |
 | Configuración | Setup | Clínica, doctores, sillones, catálogo de precios, usuarios y roles, respaldo, bitácora |
 
 Roles: **Administrador** (todo), **Doctor** (sin pagos ni configuración) y **Recepción** (sin expediente clínico ni configuración).
@@ -59,14 +59,18 @@ aparece el botón **📱 Descargar app Android**. El resultado de la prueba en e
 ## Conectar Supabase (producción)
 
 1. Crea un proyecto en [supabase.com](https://supabase.com) (región más cercana: `us-east` o `us-west`).
-2. **SQL Editor** → pega y ejecuta `supabase/schema.sql`. Después ejecuta las líneas del final con el correo del administrador. El mismo archivo sirve para actualizar una base existente.
-3. **Authentication → Users → Add user**: crea el usuario con ese mismo correo y una contraseña.
+2. **SQL Editor** → pega y ejecuta `supabase/schema.sql`. El mismo archivo sirve para actualizar una base existente.
+3. **Authentication → Sign In / Providers**: apaga *Allow new users to sign up* y *Allow anonymous sign-ins*, y deja encendido *Confirm email*. Las cuentas las crea el administrador.
+   Luego, en **Authentication → Users → Add user**, crea tu cuenta y ejecuta las líneas del final de `schema.sql` con ese correo: te dan de alta como administrador.
 4. En **Authentication → URL Configuration** pon como *Site URL* la dirección de la página.
-5. Pon la **Project URL** y la **anon key** (Settings → API) en `CONEXION_FIJA` dentro de `js/db.js`. Así la web y la app Android
-   se conectan solas. (También se puede pegar otra conexión en *Configuración → Datos y conexión*; la del navegador tiene prioridad.)
+5. Pon la **Project URL** y la **anon key** (Settings → API) en `CONEXION_FIJA` dentro de `js/db.js`, y la misma URL en la CSP de `index.html`. Así la web y la app Android
+   se conectan solas. La dirección no se puede cambiar desde la app.
    Desde la pantalla de inicio se puede pasar al modo demo y regresar.
-6. Entra con tu correo. La primera vez se carga la configuración inicial y el catálogo de procedimientos.
-7. Para cada persona del equipo: créala en Authentication y luego en *Configuración → Usuarios* con el mismo correo y su rol.
+6. Despliega `admin-usuarios` (abajo) y entra con tu correo. Administradores y doctores configuran un segundo paso con una app de autenticación. La primera vez se carga la configuración inicial y el catálogo de procedimientos.
+7. Da de alta a cada persona en *Configuración → Usuarios*, con su correo, rol y contraseña: la cuenta se crea sola.
+8. Haz un respaldo cada semana en *Configuración → Datos y conexión* y guárdalo fuera de la computadora, junto con su contraseña en otro lugar.
+
+**Si alguien pierde su teléfono:** el administrador le quita el segundo paso en *Configuración → Usuarios*. Si fue el único administrador: Supabase → Authentication → Users → su cuenta → quitar el factor de MFA.
 
 La seguridad vive en la base de datos (Row Level Security): aunque alguien tenga la anon key, sin un usuario válido no puede leer nada,
 y recepción no puede leer expedientes ni odontogramas. También hay restricciones que impiden empalmar citas del mismo doctor o sillón.
@@ -84,7 +88,7 @@ Los cambios se hacen en el código, no desde la app, para mantener el sistema li
 ### Integraciones incluidas
 
 - **`captura-prospecto`:** endpoint para formularios web (exige el secreto `CAPTURA_TOKEN` en el header `x-token`), Facebook Lead Ads (vía Zapier, Make o n8n), etc. Evita duplicados y asigna doctor.
-- **`admin-usuarios`:** el administrador crea la cuenta de acceso de cada usuario o le cambia la contraseña desde Configuración → Usuarios, sin entrar al panel de Supabase. Ya está desplegada (con verificación de JWT).
+- **`admin-usuarios`:** el administrador crea la cuenta de acceso de cada usuario o le cambia la contraseña o le quita el segundo paso desde Configuración → Usuarios, sin entrar al panel de Supabase. Ya está desplegada (con verificación de JWT).
 - **`recordatorios-whatsapp`:** recordatorios automáticos un día antes con WhatsApp Cloud API (plantilla aprobada por Meta) y programación con `pg_cron`.
 - **WhatsApp manual:** botón de recordatorio con un toque (wa.me).
 - **Calendario:** exportación `.ics` desde cada cita.
@@ -94,8 +98,9 @@ Los cambios se hacen en el código, no desde la app, para mantener el sistema li
 supabase login
 supabase link --project-ref TU_REF
 supabase functions deploy captura-prospecto --no-verify-jwt
-supabase functions deploy recordatorios-whatsapp   # solo responde a la llave de servicio
-supabase secrets set WHATSAPP_TOKEN=... WHATSAPP_PHONE_ID=... WHATSAPP_TEMPLATE=recordatorio_cita CAPTURA_TOKEN=...
+supabase functions deploy recordatorios-whatsapp --no-verify-jwt   # solo responde a RECORDATORIOS_CLAVE
+supabase functions deploy admin-usuarios
+supabase secrets set WHATSAPP_TOKEN=... WHATSAPP_PHONE_ID=... WHATSAPP_TEMPLATE=recordatorio_cita CAPTURA_TOKEN=... RECORDATORIOS_CLAVE=...
 ```
 
 ## Actualizar supabase-js
@@ -123,6 +128,8 @@ js/
   db.js           capa de datos (demo/localStorage y Supabase)
   vendor/         supabase-js incluido, con versión fija
   reglas.js       reglas de negocio (triggers) por objeto y evento
+  cifrado.js      cifra y abre los respaldos
+  inactividad.js  cierra la sesión sin uso
   iconos.js       íconos de línea (SVG)
   ui.js           formularios, modales y formatos
   catalogos.js    etapas, estados y piezas dentales

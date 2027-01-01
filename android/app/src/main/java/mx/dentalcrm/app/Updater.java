@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 
 /**
  * Revisa si hay una versión nueva del APK (máximo cada 10 min) y ofrece actualizarla con un toque.
- * Pregunta primero a Vercel, luego a GitHub Pages y al final a la API de GitHub (Releases).
+ * Pregunta primero a la página (Vercel) y al final a la API de GitHub (Releases).
  */
 class Updater {
     static final String T = "DCUpd";
@@ -47,7 +47,7 @@ class Updater {
         new Thread(() -> {
             long remote = -1; String url = null;
             for (String s : SRC) {
-                if (s.startsWith("dl/")) continue; // sin copia en Vercel todavía
+                if (s.startsWith("dl/")) continue; // sin MIRROR
                 try { JSONObject o = new JSONObject(get(s)); remote = o.getLong("vc"); url = s.replace("version.json", APK); break; }
                 catch (Exception e) { Log.i(T, "no respondió " + s + ": " + e); }
             }

@@ -51,7 +51,7 @@ export function iniciarNativo() {
 
 // En la página web: muestra el botón para descargar la app de Android si ya hay un APK publicado (dl/).
 export async function enlaceApk() {
-  if (esNativo || !/Android/i.test(navigator.userAgent + (navigator.userAgentData?.platform || '')) && !location.hostname.endsWith('github.io')) return '';
+  if (esNativo || !/Android/i.test(navigator.userAgent + (navigator.userAgentData?.platform || '')) && !location.hostname.endsWith('.vercel.app')) return '';
   try {
     const r = await fetch('dl/version.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return '';

@@ -1,8 +1,8 @@
 # 🦷 DentalCRM
 
 CRM para clínica dental (1 sucursal, hasta 5 doctores y 5 sillones), inspirado en Oracle CX Sales pero a escala de consultorio.
-Funciona en web (GitHub Pages), como PWA y como **app Android**.
-100 % JavaScript: el frontend se publica en **GitHub Pages** y el backend es **Supabase** (PostgreSQL + Auth + API REST + Edge Functions).
+Funciona en web (Vercel), como PWA y como **app Android**.
+100 % JavaScript: el frontend se publica en **Vercel** y el backend es **Supabase** (PostgreSQL + Auth + API REST + Edge Functions).
 
 ## Módulos
 
@@ -21,7 +21,7 @@ Roles: **Administrador** (todo), **Doctor** (sin pagos ni configuración) y **Re
 
 ## Probarlo (modo demo)
 
-Abre `index.html` con cualquier servidor estático (`npx serve .`) o entra a la página de GitHub Pages.
+Abre `index.html` con cualquier servidor estático (`npx serve .`) o entra a la página publicada.
 En el modo demo los datos se guardan **solo en el navegador** y trae datos de ejemplo.
 PIN demo: `1234` administrador · `0000` recepción · `1111` doctor.
 
@@ -31,7 +31,8 @@ PIN demo: `1234` administrador · `0000` recepción · `1111` doctor.
 
 El repo tiene **la página web y la app** (igual que *ale-meses*):
 
-- **Web:** la raíz del repo se publica en GitHub Pages → `https://jonatan-montiel.github.io/DentalCRM/`.
+- **Web:** la raíz del repo se publica en Vercel con cada push a `main` → `https://dentalcrm-zeta.vercel.app/`.
+  La dirección vieja de GitHub Pages solo redirige ahí (`js/mudanza.js`): la comparte con *ale-meses*, y no deben compartir origen.
 - **App:** `android/` es una app nativa ligera (Java + WebView) que abre esa misma web.
   - Los cambios a la web llegan a la app **sin reinstalar**.
   - Si no hay internet, usa la copia de la web incluida en el APK.
@@ -50,7 +51,7 @@ aparece el botón **📱 Descargar app Android**. El resultado de la prueba en e
    Es la llave de firma: guárdala en un lugar seguro, porque sin ella las actualizaciones no se instalan encima.
 3. *Actions → APK → Run workflow* (o cualquier push a `main`).
 
-> En modo demo los datos se guardan por origen: la app en línea (GitHub Pages) y la copia sin conexión tienen datos separados.
+> En modo demo los datos se guardan por origen: la app en línea y la copia sin conexión tienen datos separados.
 > Con Supabase todos ven la misma información.
 
 **PWA (opcional):** en Chrome para Android → menú ⋮ → *Agregar a la pantalla principal*.
@@ -60,7 +61,7 @@ aparece el botón **📱 Descargar app Android**. El resultado de la prueba en e
 1. Crea un proyecto en [supabase.com](https://supabase.com) (región más cercana: `us-east` o `us-west`).
 2. **SQL Editor** → pega y ejecuta `supabase/schema.sql`. Después ejecuta las líneas del final con el correo del administrador. El mismo archivo sirve para actualizar una base existente.
 3. **Authentication → Users → Add user**: crea el usuario con ese mismo correo y una contraseña.
-4. En **Authentication → URL Configuration** agrega la URL de tu GitHub Pages.
+4. En **Authentication → URL Configuration** pon como *Site URL* la dirección de la página.
 5. Pon la **Project URL** y la **anon key** (Settings → API) en `CONEXION_FIJA` dentro de `js/db.js`. Así la web y la app Android
    se conectan solas. (También se puede pegar otra conexión en *Configuración → Datos y conexión*; la del navegador tiene prioridad.)
    Desde la pantalla de inicio se puede pasar al modo demo y regresar.

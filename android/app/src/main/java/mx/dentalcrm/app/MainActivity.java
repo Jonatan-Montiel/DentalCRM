@@ -31,14 +31,14 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * DentalCRM para Android: abre la app web dentro de un WebView.
- * Orden de carga: GitHub Pages → copia en Vercel → copia incluida en el APK (sin conexión).
- * Así los cambios de la web llegan sin reinstalar, y si la red no llega a GitHub (p. ej. datos Telcel) sigue funcionando.
+ * Orden de carga: Vercel → otra copia (MIRROR, si hay) → copia incluida en el APK (sin conexión).
+ * Así los cambios de la web llegan sin reinstalar, y si la red no llega al servidor sigue funcionando.
  */
 public class MainActivity extends Activity {
     static final String T = "DentalCRM";
-    static final String BASE = "https://jonatan-montiel.github.io/DentalCRM/";
-    // Copia en otro servidor por si la compañía de celular no llega a GitHub (como en ale-meses).
-    // Vacío hasta crear el proyecto en Vercel; NO poner un dominio que no sea nuestro.
+    static final String BASE = "https://dentalcrm-zeta.vercel.app/";
+    // Copia en otro servidor por si la red no llega a BASE. Vacío: no hay.
+    // NO poner un dominio compartido con otro proyecto (github.io lo comparte con ale-meses) ni que no sea nuestro.
     static final String MIRROR = "";
     static final String LOCAL = "https://appassets.androidplatform.net/assets/www/";
     static final String[] HOSTS = {BASE, MIRROR, LOCAL};

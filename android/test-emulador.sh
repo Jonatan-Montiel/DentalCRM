@@ -5,7 +5,8 @@ OUT=/tmp/out; mkdir -p $OUT
 adb install -r dentalcrm.apk > $OUT/install.txt 2>&1
 # Recién arrancado, el emulador apenas se está conectando a la red y el WebView se queda en blanco: espera
 for i in $(seq 1 30); do adb shell ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 && adb shell dumpsys connectivity | grep -q 'VALIDATED' && break; sleep 2; done
-sleep 20
+# y, ya con red, se actualizan los servicios de Google, que cierran las apps abiertas
+sleep 80
 adb logcat -c
 adb shell am start -W -n mx.dentalcrm.app/.MainActivity > $OUT/start.txt 2>&1
 sleep 15

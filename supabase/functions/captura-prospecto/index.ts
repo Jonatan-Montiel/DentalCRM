@@ -2,8 +2,8 @@
 // Despliegue:  supabase functions deploy captura-prospecto --no-verify-jwt
 // Uso:         POST https://TU-PROYECTO.supabase.co/functions/v1/captura-prospecto
 //              { "nombre": "...", "telefono": "...", "email": "...", "origen": "Facebook", "interes": "Ortodoncia" }
-// Opcional: define el secreto CAPTURA_TOKEN y envíalo en el header x-token para evitar spam.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+// Obligatorio: define el secreto CAPTURA_TOKEN y envíalo en el header x-token. Sin él no se acepta nada.
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -18,10 +18,13 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
 
   const token = Deno.env.get('CAPTURA_TOKEN');
-  if (token && req.headers.get('x-token') !== token) return json({ error: 'No autorizado' }, 401);
+  if (!token || req.headers.get('x-token') !== token) return json({ error: 'No autorizado' }, 401);
 
-  let d: Record<string, string>;
+  let d: Record<string, unknown>;
   try { d = await req.json(); } catch { return json({ error: 'JSON inválido' }, 400); }
+  if (!d || typeof d !== 'object') return json({ error: 'JSON inválido' }, 400);
+  const texto = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max) || null;
+  const interes = texto(d.interes, 200);
 
   const nombre = String(d.nombre ?? '').trim().slice(0, 120);
   const telefono = String(d.telefono ?? '').replace(/\D/g, '').slice(-10);
@@ -33,7 +36,7 @@ Deno.serve(async (req) => {
   const { data: existente } = await sb.from('prospectos').select('id, notas')
     .eq('telefono', telefono).not('etapa', 'in', '(convertido,perdido)').maybeSingle();
   if (existente) {
-    await sb.from('prospectos').update({ notas: `${existente.notas ?? ''}\n[${new Date().toISOString().slice(0, 10)}] Volvió a escribir: ${d.interes ?? ''}`.trim() }).eq('id', existente.id);
+    await sb.from('prospectos').update({ notas: `${existente.notas ?? ''}\n[${new Date().toISOString().slice(0, 10)}] Volvió a escribir: ${interes ?? ''}`.trim().slice(-4000) }).eq('id', existente.id);
     return json({ ok: true, id: existente.id, duplicado: true });
   }
 
@@ -44,11 +47,9 @@ Deno.serve(async (req) => {
   const doctor = (doctores ?? []).sort((a, b) => carga(a.id) - carga(b.id))[0];
 
   const { data, error } = await sb.from('prospectos').insert({
-    nombre, telefono, email: d.email || null, origen: d.origen || 'Sitio web',
-    interes: d.interes || null, notas: d.mensaje || null, etapa: 'nuevo', doctor_id: doctor?.id ?? null
+    nombre, telefono, email: texto(d.email, 200), origen: texto(d.origen, 60) ?? 'Sitio web',
+    interes, notas: texto(d.mensaje, 2000), etapa: 'nuevo', doctor_id: doctor?.id ?? null
   }).select('id').single();
-  if (error) return json({ error: error.message }, 500);
-
-  await sb.from('bitacora').insert({ entidad: 'prospectos', registro_id: data.id, accion: 'crear', usuario: 'captura-prospecto', cambios: { nombre, origen: d.origen } });
+  if (error) return json({ error: 'No se pudo guardar' }, 500);
   return json({ ok: true, id: data.id });
 });

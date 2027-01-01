@@ -4,9 +4,12 @@ import { runTriggers } from './reglas.js';
 
 export const ENTIDADES = [
   'pacientes', 'prospectos', 'citas', 'tratamientos', 'pagos',
-  'notas_clinicas', 'odontogramas', 'doctores', 'sillones',
+  'notas_clinicas', 'antecedentes_medicos', 'odontogramas', 'doctores', 'sillones',
   'procedimientos', 'usuarios', 'bitacora', 'config'
 ];
+
+// Versión mínima del esquema que necesita la app (version_esquema() en supabase/schema.sql)
+const VERSION_BASE = 2;
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
   Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -22,6 +25,7 @@ class LocalAdapter {
   async list(e, filtro = {}) {
     return this._t(e).filter(r => Object.entries(filtro).every(([k, v]) => r[k] === v)).map(r => ({ ...r }));
   }
+  async ultimos(e, n) { return (await this.list(e)).sort((a, b) => b.creado.localeCompare(a.creado)).slice(0, n); }
   async get(e, id) { const r = this._t(e).find(r => r.id === id); return r ? { ...r } : null; }
   async insert(e, rec) { this._t(e).push(rec); this._save(); return { ...rec }; }
   async update(e, id, rec) {
@@ -43,9 +47,22 @@ class SupabaseAdapter {
   constructor(client) { this.sb = client; }
   isEmpty() { return false; }
   async list(e, filtro = {}) {
-    let q = this.sb.from(e).select('*');
-    for (const [k, v] of Object.entries(filtro)) q = q.eq(k, v);
-    const { data, error } = await q; if (error) throw error; return data;
+    // Supabase entrega un máximo de filas por consulta (1000 de fábrica): se pide por partes hasta tenerlas todas
+    const out = []; let total = null;
+    do {
+      let q = this.sb.from(e).select('*', total === null ? { count: 'exact' } : {}).order('id').limit(1000);
+      for (const [k, v] of Object.entries(filtro)) q = q.eq(k, v);
+      if (out.length) q = q.gt('id', out.at(-1).id);
+      const { data, count, error } = await q; if (error) throw error;
+      total ??= count;
+      if (!data.length) break;
+      out.push(...data);
+    } while (out.length < total);
+    return out.sort((a, b) => String(a.creado || '').localeCompare(String(b.creado || '')));
+  }
+  async ultimos(e, n) {
+    const { data, error } = await this.sb.from(e).select('*').order('creado', { ascending: false }).limit(n);
+    if (error) throw error; return data;
   }
   async get(e, id) {
     const { data, error } = await this.sb.from(e).select('*').eq('id', id).maybeSingle();
@@ -101,8 +118,11 @@ export const db = {
   async init() {
     const cfg = conexionActual();
     if (cfg?.url && cfg?.anonKey) {
-      const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
-      this.sb = createClient(cfg.url, cfg.anonKey);
+      const { createClient } = await import('./vendor/supabase.js');
+      // La sesión dura lo que la pestaña, igual que el perfil. Antes quedaba en localStorage, que comparten
+      // todas las páginas de github.io de la cuenta: se borra la que haya quedado ahí.
+      Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k));
+      this.sb = createClient(cfg.url, cfg.anonKey, { auth: { storage: sessionStorage } });
       this.adapter = new SupabaseAdapter(this.sb);
       this.modo = 'supabase';
       this.origen = cfg.url;
@@ -113,11 +133,20 @@ export const db = {
     }
   },
 
+  // Evita usar la app con una base sin actualizar (permisos y tablas distintos)
+  async revisarBase() {
+    if (this.modo !== 'supabase') return;
+    const { data, error } = await this.sb.rpc('version_esquema');
+    if (error && error.code !== 'PGRST202') throw error;
+    if (!(data >= VERSION_BASE)) throw new Error('La base de datos necesita una actualización antes de usar esta versión. Avisa al administrador.');
+  },
+
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); },
   _emit(evt) { this.listeners.forEach(fn => { try { fn(evt); } catch (e) { console.error(e); } }); },
 
   list(e, f) { return this.adapter.list(e, f); },
   get(e, id) { return this.adapter.get(e, id); },
+  ultimos(e, n) { return this.adapter.ultimos(e, n); },
 
   async create(entidad, datos, { sinTriggers = false } = {}) {
     let rec = { id: uid(), creado: new Date().toISOString(), ...datos };
@@ -149,11 +178,13 @@ export const db = {
     await runTriggers(entidad, 'beforeDelete', old, old);
     await this.adapter.remove(entidad, id);
     await this._log(entidad, id, 'eliminar', old);
+    await runTriggers(entidad, 'afterDelete', old, old);
     this._emit({ entidad, accion: 'eliminar', registro: old });
   },
 
   async _log(entidad, registro_id, accion, cambios) {
-    if (entidad === 'bitacora') return;
+    // En Supabase la bitácora la escribe la base (registrar_bitacora en schema.sql)
+    if (entidad === 'bitacora' || this.modo === 'supabase') return;
     try {
       await this.adapter.insert('bitacora', {
         id: uid(), creado: new Date().toISOString(), entidad, registro_id, accion,

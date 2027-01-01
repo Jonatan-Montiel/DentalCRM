@@ -26,7 +26,7 @@ export async function render(el) {
     <div class="grid-kpi"><div class="kpi"><small>Total del periodo</small><b>${dinero(total)}</b><span>${lista.length} pagos</span></div>
       ${Object.entries(porMetodo).map(([m, v]) => `<div class="kpi"><small>${esc(m)}</small><b>${dinero(v)}</b></div>`).join('')}</div>
     <div class="tarjeta">${lista.length ? `<div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>Paciente</th><th class="ocultar-movil">Concepto</th><th class="ocultar-movil">Método</th><th class="num">Monto</th></tr></thead><tbody>
-      ${lista.map(p => `<tr class="clic" data-id="${p.id}"><td>${fecha(p.fecha + 'T12:00')}</td><td>${esc(nombreCompleto(cat.P[p.paciente_id]))}</td><td class="ocultar-movil">${esc(T[p.tratamiento_id]?.titulo || p.notas || '—')}${p.facturado ? ' ' + chip('CFDI', 'azul') : ''}</td><td class="ocultar-movil">${esc(p.metodo)}</td><td class="num"><b>${dinero(p.monto)}</b></td></tr>`).join('')}
+      ${lista.map(p => `<tr class="clic" tabindex="0" data-tecla data-id="${esc(p.id)}"><td>${fecha(p.fecha + 'T12:00')}</td><td>${esc(nombreCompleto(cat.P[p.paciente_id]))}</td><td class="ocultar-movil">${esc(T[p.tratamiento_id]?.titulo || p.notas || '—')}${p.facturado ? ' ' + chip('CFDI', 'azul') : ''}</td><td class="ocultar-movil">${esc(p.metodo)}</td><td class="num"><b>${dinero(p.monto)}</b></td></tr>`).join('')}
       </tbody></table></div>` : vacio('Sin pagos en este periodo')}</div>`;
 
   const recargar = () => render(el);

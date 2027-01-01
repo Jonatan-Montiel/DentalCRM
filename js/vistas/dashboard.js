@@ -1,7 +1,7 @@
 import { db } from '../db.js';
 import { esc, dinero, hora, isoDia, chip, nombreCompleto, $ } from '../ui.js';
 import { ESTADOS_CITA, ETAPAS_TRATAMIENTO, etiqueta, colorDe } from '../catalogos.js';
-import { catalogos, editarCita, enviarRecordatorio } from './comun.js';
+import { catalogos, editarCita, enviarRecordatorio, saldosPorCobrar } from './comun.js';
 import { icono } from '../iconos.js';
 
 export async function render(el) {
@@ -22,9 +22,7 @@ export async function render(el) {
   const noShow = pasadas.length ? Math.round(100 * pasadas.filter(c => c.estado === 'no_asistio').length / pasadas.length) : 0;
 
   // Saldos por cobrar: tratamientos aceptados/en curso/terminados menos pagos
-  const pagadoPor = {}; pagos.forEach(p => { if (p.tratamiento_id) pagadoPor[p.tratamiento_id] = (pagadoPor[p.tratamiento_id] || 0) + Number(p.monto); });
-  const porCobrar = trats.filter(t => ['aceptado', 'en_tratamiento', 'terminado'].includes(t.etapa))
-    .map(t => ({ t, saldo: Number(t.total || 0) - (pagadoPor[t.id] || 0) })).filter(x => x.saldo > 0);
+  const porCobrar = saldosPorCobrar(trats, pagos);
 
   // Ingresos últimos 6 meses
   const meses = [];
@@ -51,7 +49,7 @@ export async function render(el) {
         ${citasHoy.length ? `<div class="lista-simple">${citasHoy.map(c => `<div class="cita-hoy">
           <div class="cita-datos"><b>${esc(nombreCompleto(cat.P[c.paciente_id]))}</b><small><span class="cita-hora">${hora(c.inicio)}</span> · ${esc([c.motivo, cat.D[c.doctor_id]?.nombre].filter(Boolean).join(' · '))}</small></div>
           <div class="cita-acciones">${chip(etiqueta(ESTADOS_CITA, c.estado), colorDe(ESTADOS_CITA, c.estado))}
-          <button class="btn chico verde" data-wa="${c.id}" title="Recordatorio WhatsApp" aria-label="Enviar recordatorio por WhatsApp a ${esc(nombreCompleto(cat.P[c.paciente_id]))}">${icono('mensaje')}</button><button class="btn chico" data-cita="${c.id}">Abrir</button></div></div>`).join('')}</div>` : '<p class="sutil">No hay citas para hoy.</p>'}
+          <button class="btn chico verde" data-wa="${esc(c.id)}" title="Recordatorio WhatsApp" aria-label="Enviar recordatorio por WhatsApp a ${esc(nombreCompleto(cat.P[c.paciente_id]))}">${icono('mensaje')}</button><button class="btn chico" data-cita="${esc(c.id)}">Abrir</button></div></div>`).join('')}</div>` : '<p class="sutil">No hay citas para hoy.</p>'}
       </div>
       <div class="tarjeta"><h2>Prospectos por contactar</h2>
         ${seguimiento.length ? `<div class="lista-simple">${seguimiento.map(p => `<div><div><b>${esc(p.nombre)}</b><br><small>${esc(p.interes || '')} · ${esc(p.origen || '')}</small></div><a class="btn chico" href="#/prospectos">Ver</a></div>`).join('')}</div>` : '<p class="sutil">Todo al día 🎉</p>'}

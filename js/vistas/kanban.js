@@ -1,20 +1,20 @@
 // Tablero kanban genérico con arrastrar y soltar (escritorio) y selector de etapa (móvil).
-import { esc, toast } from '../ui.js';
+import { esc, toast, mensajeError } from '../ui.js';
 
 export function kanban(el, { etapas, registros, tarjeta, totalColumna, alMover, alAbrir }) {
-  el.innerHTML = `<div class="kanban">${etapas.map(e => {
+  el.innerHTML = `<p class="desliza solo-movil">Desliza a los lados para ver más</p><div class="kanban">${etapas.map(e => {
     const regs = registros.filter(r => r.etapa === e.v);
     return `<div class="columna" data-etapa="${e.v}">
       <div class="columna-cab"><span>${esc(e.t)} <small>(${regs.length})</small></span><small>${totalColumna ? totalColumna(regs) : ''}</small></div>
-      ${regs.map(r => `<div class="tarjeta-k" draggable="true" data-id="${r.id}">${tarjeta(r)}
-        <div class="pie-k"><select data-mover="${r.id}">${etapas.map(x => `<option value="${x.v}" ${x.v === r.etapa ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select></div></div>`).join('')}
+      ${regs.map(r => `<div class="tarjeta-k" draggable="true" tabindex="0" data-tecla data-id="${esc(r.id)}">${tarjeta(r)}
+        <div class="pie-k"><select aria-label="Cambiar etapa" data-mover="${esc(r.id)}">${etapas.map(x => `<option value="${x.v}" ${x.v === r.etapa ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select></div></div>`).join('')}
     </div>`;
   }).join('')}</div>`;
 
   const mover = async (id, etapa) => {
     const r = registros.find(x => x.id === id);
     if (!r || r.etapa === etapa) return;
-    try { await alMover(r, etapa); } catch (e) { toast(e.message, 'error'); }
+    try { await alMover(r, etapa); } catch (e) { toast(mensajeError(e), 'error'); }
   };
   el.querySelectorAll('[data-mover]').forEach(s => {
     s.onclick = (e) => e.stopPropagation();

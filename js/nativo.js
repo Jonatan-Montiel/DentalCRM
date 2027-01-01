@@ -1,5 +1,7 @@
 // Puente con la app de Android (window.DentalAndroid, ver android/.../MainActivity.java).
 // En navegador usa las APIs web normales.
+import { descartarModal } from './ui.js';
+
 const A = window.DentalAndroid;
 export const esNativo = !!A;
 
@@ -16,8 +18,9 @@ export async function imprimirHtml(html, nombre = 'documento.html') {
   if (esNativo) return A.imprimir(html, nombre.replace(/\.html$/, ''));
   const w = window.open('', '_blank');
   if (!w) return descargar(nombre, html, 'text/html');
-  w.document.write(html.replace('</body>', '<script>print()<\/script></body>'));
+  w.document.write(html);
   w.document.close();
+  w.print();
 }
 
 // Abre un enlace externo (WhatsApp, etc.).
@@ -33,8 +36,7 @@ export function iniciarNativo() {
     document.documentElement.classList.add('nativo');
     // Botón "atrás" de Android: Java pregunta aquí; true = ya se manejó, false = salir de la app.
     window.__atras = () => {
-      const modal = document.getElementById('modal');
-      if (modal) { modal.remove(); return true; }
+      if (descartarModal()) return true;
       const ruta = location.hash.replace(/^#\/?/, '');
       if (ruta && ruta !== 'inicio') { history.back(); return true; }
       return false;

@@ -3,7 +3,7 @@
 // Despliegue:  supabase functions deploy admin-usuarios   (con verificación de JWT)
 // Uso (desde la app): POST { "email": "...", "password": "..." } con la sesión del administrador.
 // Si la cuenta no existe la crea ya confirmada; si existe, le pone la contraseña nueva.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',

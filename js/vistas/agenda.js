@@ -1,5 +1,5 @@
 import { db } from '../db.js';
-import { esc, isoDia, hora, nombreCompleto, textoSobre, $ } from '../ui.js';
+import { esc, isoDia, hora, nombreCompleto, $ } from '../ui.js';
 import { catalogos, editarCita } from './comun.js';
 
 let estado = { dia: isoDia(), por: 'doctor' };
@@ -26,16 +26,16 @@ export async function render(el) {
       <div class="esquina"></div>
       ${columnas.map(c => `<div class="celda-h">${c.color ? `<i style="background:${esc(c.color)}"></i>` : ''}${esc(c.nombre)}</div>`).join('')}
       <div class="horas">${Array.from({ length: slots }, (_, i) => `<div class="hora" style="height:${ALTO}px">${i % 2 ? '' : `${String(abre + i / 2).padStart(2, '0')}:00`}</div>`).join('')}</div>
-      ${columnas.map(col => `<div class="col-dia" data-col="${esc(col.id)}" style="position:relative;height:${slots * ALTO}px">
-        ${Array.from({ length: slots }, (_, i) => `<div class="slot ${i % 2 ? 'media' : ''}" style="height:${ALTO}px" role="button" tabindex="${i ? -1 : 0}" data-tecla aria-label="Nueva cita, ${esc(col.nombre)}, ${String(abre + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}" data-min="${abre * 60 + i * 30}"></div>`).join('')}
+      ${columnas.map(col => `<div class="col-dia" data-col="${col.id}" style="position:relative;height:${slots * ALTO}px">
+        ${Array.from({ length: slots }, (_, i) => `<div class="slot ${i % 2 ? 'media' : ''}" style="height:${ALTO}px" data-min="${abre * 60 + i * 30}"></div>`).join('')}
         ${citas.filter(c => (estado.por === 'doctor' ? c.doctor_id : c.sillon_id) === col.id).map(c => {
           const ini = new Date(c.inicio), fin = new Date(c.fin);
           const top = ((ini.getHours() * 60 + ini.getMinutes()) - abre * 60) / 30 * ALTO;
           const h = Math.max(((fin - ini) / 60000) / 30 * ALTO - 2, 18);
           const color = cat.D[c.doctor_id]?.color || '#0d7377';
           const otro = estado.por === 'doctor' ? cat.S[c.sillon_id]?.nombre : cat.D[c.doctor_id]?.nombre;
-          return `<div class="cita ${esc(c.estado)}" role="button" tabindex="0" data-tecla data-id="${esc(c.id)}" style="color:${textoSobre(color)};top:${top}px;height:${h}px;left:3px;right:3px;background:${esc(color)}">
-            <b>${esc(nombreCompleto(cat.P[c.paciente_id]))}</b>${hora(c.inicio)}–${hora(c.fin)} · ${esc(c.motivo || '')}<br><small style="color:inherit">${esc(otro || '')}${c.estado === 'confirmada' ? ' · ✓' : ''}</small></div>`;
+          return `<div class="cita ${c.estado}" data-id="${c.id}" style="top:${top}px;height:${h}px;left:3px;right:3px;background:${esc(color)}">
+            <b>${esc(nombreCompleto(cat.P[c.paciente_id]))}</b>${hora(c.inicio)}–${hora(c.fin)} · ${esc(c.motivo || '')}<br><small style="color:#fff;opacity:.85">${esc(otro || '')}${c.estado === 'confirmada' ? ' · ✓' : ''}</small></div>`;
         }).join('')}
       </div>`).join('')}
     </div>` : `<div class="tarjeta vacio">Registra ${estado.por === 'doctor' ? 'doctores' : 'sillones'} en Configuración.</div>`}`;
@@ -54,12 +54,6 @@ export async function render(el) {
     const def = { inicio: d.toISOString() };
     if (estado.por === 'doctor') def.doctor_id = col; else def.sillon_id = col;
     if (await editarCita(null, def)) render(el);
-  });
-  // Con el teclado, las flechas recorren los horarios de la columna
-  el.querySelectorAll('.col-dia').forEach(col => col.onkeydown = (e) => {
-    const paso = { ArrowDown: 'nextElementSibling', ArrowUp: 'previousElementSibling' }[e.key];
-    const s = paso && e.target.matches('.slot') && e.target[paso];
-    if (s && s.matches('.slot')) { e.preventDefault(); s.focus(); }
   });
   el.querySelectorAll('.cita').forEach(c => c.onclick = async (e) => {
     e.stopPropagation();

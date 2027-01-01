@@ -58,13 +58,12 @@ CRM para la clínica dental de Jon (Jonatan): una sucursal, hasta 5 doctores y 5
 
 ## Estructura
 - `index.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `icons/`: app web (ES modules, sin bundler), publicada en GitHub Pages: https://jonatan-montiel.github.io/DentalCRM/
-  - `js/db.js`: capa de datos. Supabase por defecto (`CONEXION_FIJA`: URL y anon key, que es pública; la protección es RLS). `localStorage.dentalcrm_conexion` puede cambiarla en un equipo y `localStorage.dentalcrm_demo = '1'` pasa al modo demo (localStorage). Todas las escrituras pasan por `js/reglas.js`. La bitácora la escribe la base con un trigger (en demo, la app). La sesión vive en `sessionStorage`.
-  - `js/vendor/supabase.js`: supabase-js con versión fija (no se carga de otro sitio; `index.html` tiene una CSP que solo permite código propio, sin scripts ni eventos en línea). Cómo actualizarla: README.
-  - `js/vistas/`: pantallas. Se renderizan con `innerHTML`; **todo valor variable va con `esc()`** (`js/ui.js`), también los `id` y los números que vienen de la base. Lo que se abre con un toque y no es botón ni enlace lleva `tabindex="0" data-tecla`.
+  - `js/db.js`: capa de datos. Supabase por defecto (`CONEXION_FIJA`: URL y anon key, que es pública; la protección es RLS). `localStorage.dentalcrm_conexion` puede cambiarla en un equipo y `localStorage.dentalcrm_demo = '1'` pasa al modo demo (localStorage). Todas las escrituras pasan por `js/reglas.js` y la bitácora.
+  - `js/vistas/`: pantallas. Se renderizan con `innerHTML`; **todo valor variable va con `esc()`** (`js/ui.js`).
   - Navegación: en celular, barra inferior de 5 botones (`enBarra()` en `js/app.js`) y lo demás en `js/vistas/mas.js`; en escritorio, menú lateral. Íconos en `js/iconos.js`. Medidas en las variables de `:root` en `css/app.css`; en celular los controles miden 44 px o más.
   - Actualización automática (como en ale-meses, en `js/app.js`): en modo Supabase revisa cada 20 s, al volver a la app y al regresar el internet el último registro de la bitácora; si otra persona cambió algo, repinta la pantalla sin mover el scroll. No repinta con una ventana abierta ni mientras se escribe.
   - `js/nativo.js`: puente con la app Android (`window.DentalAndroid`: compartir, imprimir, abrir).
-- `supabase/schema.sql`: tablas, RLS por rol (`rol_actual()` según el correo del JWT), bitácora automática y primer admin. Se puede volver a ejecutar para actualizar una base. Si un cambio es obligatorio para la app, sube juntos `version_esquema()` y `VERSION_BASE` (`js/db.js`): con una base anterior la app avisa y no entra. `supabase/functions/`: `captura-prospecto` (pública), `recordatorios-whatsapp` y `admin-usuarios` (solo admin: crea la cuenta de acceso o cambia la contraseña desde Configuración → Usuarios; usa la llave de servicio, que solo vive en Supabase).
+- `supabase/schema.sql`: tablas, RLS por rol (`rol_actual()` según el correo del JWT) y primer admin. `supabase/functions/`: `captura-prospecto` (pública), `recordatorios-whatsapp` y `admin-usuarios` (solo admin: crea la cuenta de acceso o cambia la contraseña desde Configuración → Usuarios; usa la llave de servicio, que solo vive en Supabase).
 - `android/`: app nativa Java + WebView (sin Capacitor). Carga la web desde GitHub Pages y, sin internet, la copia incluida en el APK (`appassets.androidplatform.net/assets/www/`). `MainActivity` (puente y filtro `ours()`), `Updater` (aviso de versión nueva), `ShareProvider`.
 - `.github/workflows/apk.yml`: con cada push a `main` compila, firma (secreto **`DC_SIGN`** = `contraseña:keystore-base64`, alias `dc`), prueba en emulador (`android/test-emulador.sh`) y publica en Releases `apk` y en `dl/dentalcrm.apk` + `dl/version.json`. Versión = `run_number`. Los cambios solo a `*.md`, `dl/` o `supabase/` no lo disparan.
 
@@ -75,8 +74,7 @@ CRM para la clínica dental de Jon (Jonatan): una sucursal, hasta 5 doctores y 5
 
 ## Roles
 - admin: todo.
-- doctor: sin configuración y sin registrar pagos (ve los saldos).
-- recepción: sin expediente clínico, antecedentes, odontograma ni configuración.
-- Solo el admin elimina pacientes, y solo si no tienen citas, tratamientos, pagos ni expediente.
+- doctor: sin pagos ni configuración.
+- recepción: sin expediente clínico, odontograma ni configuración.
 
 En modo Supabase la única protección real es RLS en `supabase/schema.sql`; las restricciones de la interfaz no cuentan como seguridad.

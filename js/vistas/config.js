@@ -1,5 +1,5 @@
 import { db, conexionActual, usarModoDemo, usarClinica } from '../db.js';
-import { mensajeError, esc, dinero, modal, formHtml, leerForm, toast, confirmar, fechaHora, chip, vacio, $ } from '../ui.js';
+import { esc, dinero, modal, formHtml, leerForm, toast, confirmar, fechaHora, chip, vacio, $ } from '../ui.js';
 import { ROLES, etiqueta } from '../catalogos.js';
 import { descargar } from '../nativo.js';
 import { icono } from '../iconos.js';
@@ -54,7 +54,7 @@ async function catalogo(c, ent, recargar) {
   const regs = await db.list(ent);
   if (ent === 'usuarios') def.campos.find(f => f.clave === 'doctor_id').opciones = (await db.list('doctores')).map(d => ({ v: d.id, t: d.nombre }));
   c.innerHTML = `<div class="tarjeta"><div class="cabecera"><h2>${def.titulo}${def.limite ? ` <small>(${regs.length}/${def.limite})</small>` : ''}</h2><button class="btn primario" id="nuevo" ${def.limite && regs.length >= def.limite ? 'disabled title="Límite del plan alcanzado"' : ''}>+ Agregar</button></div>
-    ${regs.length ? `<div class="tabla-wrap"><table><thead><tr>${def.enc.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${regs.map(r => `<tr class="clic" tabindex="0" data-tecla data-id="${esc(r.id)}">${def.cols(r).map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : vacio('Sin registros')}</div>`;
+    ${regs.length ? `<div class="tabla-wrap"><table><thead><tr>${def.enc.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${regs.map(r => `<tr class="clic" data-id="${r.id}">${def.cols(r).map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : vacio('Sin registros')}</div>`;
   // En modo Supabase, Usuarios también maneja la cuenta de acceso (correo y contraseña) en vez del PIN
   const conCuenta = ent === 'usuarios' && db.modo === 'supabase';
   const camposDe = (r) => !conCuenta ? def.campos : [
@@ -125,7 +125,7 @@ async function clinica(c) {
   ];
   c.innerHTML = `<div class="tarjeta">${formHtml(campos, v)}<div style="margin-top:14px;text-align:right"><button class="btn primario" id="g">Guardar</button></div></div>`;
   $('#g', c).onclick = async () => {
-    try { await db.setConfig('clinica', { ...v, ...leerForm(c, campos) }); toast('Configuración guardada'); } catch (e) { toast(mensajeError(e), 'error'); }
+    try { await db.setConfig('clinica', { ...v, ...leerForm(c, campos) }); toast('Configuración guardada'); } catch (e) { toast(e.message, 'error'); }
   };
 }
 
@@ -162,7 +162,7 @@ async function datos(c) {
 }
 
 async function bitacora(c) {
-  const regs = await db.ultimos('bitacora', 200);
+  const regs = (await db.list('bitacora')).sort((a, b) => b.creado.localeCompare(a.creado)).slice(0, 200);
   c.innerHTML = `<div class="tarjeta"><h2>Bitácora (últimos 200)</h2>${regs.length ? `<div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>Usuario</th><th>Objeto</th><th>Acción</th><th>Detalle</th></tr></thead><tbody>
     ${regs.map(r => `<tr><td>${fechaHora(r.creado)}</td><td>${esc(r.usuario)}</td><td>${esc(r.entidad)}</td><td>${esc(r.accion)}</td><td><small>${esc(r.accion === 'actualizar' ? Object.keys(r.cambios || {}).join(', ') : (r.cambios?.nombre || r.cambios?.titulo || r.cambios?.motivo || ''))}</small></td></tr>`).join('')}
     </tbody></table></div>` : vacio('Sin movimientos')}</div>`;

@@ -1,23 +1,14 @@
 // Odontograma interactivo (numeración FDI). Cada diente tiene 5 caras:
 // V (vestibular), L (lingual/palatino), M (mesial), D (distal), O (oclusal/incisal).
 import { db } from '../db.js';
-import { esc, toast, modal, mensajeError, $ } from '../ui.js';
+import { esc, toast, modal, $ } from '../ui.js';
 import { DIENTES_ADULTO, DIENTES_INFANTIL, CONDICIONES_CARA, CONDICIONES_DIENTE } from '../catalogos.js';
-
-// Marcas sin guardar por paciente: sobreviven a cambiar de pestaña, de pantalla o a la actualización automática
-const borradores = new Map();
-export function avisarBorrador() {
-  if (borradores.size) toast('El odontograma tiene cambios sin guardar. Regresa a esa pestaña para guardarlos.', 'error');
-}
-export function olvidarBorradores() { borradores.clear(); }
-window.addEventListener('beforeunload', (e) => { if (borradores.size) e.preventDefault(); });
 
 export async function renderOdontograma(el, pacienteId, soloLectura = false) {
   let [reg] = await db.list('odontogramas', { paciente_id: pacienteId });
-  const borrador = borradores.get(pacienteId);
-  let datos = borrador?.datos || (reg ? structuredClone(reg) : { paciente_id: pacienteId, tipo: 'adulto', dientes: {} });
-  let herramienta = borrador?.herramienta || { tipo: 'cara', v: 'caries' };
-  let pendiente = !!borrador;
+  let datos = reg ? structuredClone(reg) : { paciente_id: pacienteId, tipo: 'adulto', dientes: {} };
+  let herramienta = { tipo: 'cara', v: 'caries' };
+  let pendiente = false;
 
   const colorCara = (v) => CONDICIONES_CARA.find(c => c.v === v)?.color || '#fff';
 
@@ -57,11 +48,10 @@ export async function renderOdontograma(el, pacienteId, soloLectura = false) {
   const fila = (lista) => `<div class="odonto-fila">${lista.map((n, i) => `${i === lista.length / 2 ? '<div class="odonto-sep"></div>' : ''}<div class="diente">${[1, 2, 5, 6].includes(Math.floor(n / 10)) ? `<small>${n}</small>${svgDiente(n)}` : `${svgDiente(n)}<small>${n}</small>`}</div>`).join('')}</div>`;
 
   const pintar = () => {
-    if (pendiente) borradores.set(pacienteId, { datos, herramienta }); else borradores.delete(pacienteId);
     const set = datos.tipo === 'infantil' ? DIENTES_INFANTIL : DIENTES_ADULTO;
     const resumen = Object.entries(datos.dientes).filter(([, d]) => d.estado || d.nota || Object.values(d.caras || {}).some(Boolean))
       .sort(([a], [b]) => a - b)
-      .map(([n, d]) => `<b>${esc(n)}</b>: ${[CONDICIONES_DIENTE.find(c => c.v === d.estado)?.t, ...Object.entries(d.caras || {}).map(([c, v]) => `${CONDICIONES_CARA.find(x => x.v === v)?.t} ${esc(c)}`)].filter(Boolean).join(', ')}${d.nota ? ` — ${esc(d.nota)}` : ''}`);
+      .map(([n, d]) => `<b>${n}</b>: ${[CONDICIONES_DIENTE.find(c => c.v === d.estado)?.t, ...Object.entries(d.caras || {}).map(([c, v]) => `${CONDICIONES_CARA.find(x => x.v === v)?.t} ${c}`)].filter(Boolean).join(', ')}${d.nota ? ` — ${esc(d.nota)}` : ''}`);
     el.innerHTML = `
       <div class="cabecera" style="margin-bottom:10px"><h2>Odontograma</h2>
         <div class="acciones"><select id="tipo" style="width:auto"><option value="adulto" ${datos.tipo === 'adulto' ? 'selected' : ''}>Permanente (adulto)</option><option value="infantil" ${datos.tipo === 'infantil' ? 'selected' : ''}>Temporal (infantil)</option></select>
@@ -72,7 +62,6 @@ export async function renderOdontograma(el, pacienteId, soloLectura = false) {
         <button data-t="nota" data-v="nota" class="${herramienta.v === 'nota' ? 'activo' : ''}">📝 Nota</button>
       </div>
       <p class="sutil" style="margin:-4px 0 12px;font-size:12px">Elige una condición y toca la cara del diente (o el diente completo para ausente, corona, etc.).</p>`}
-      <p class="desliza solo-movil">Desliza a los lados para ver todas las piezas</p>
       <div class="odonto">${fila(set.sup)}${fila(set.inf)}</div>
       <h3 style="margin:18px 0 6px">Hallazgos</h3>
       ${resumen.length ? `<ul style="margin:0;padding-left:18px;line-height:1.8">${resumen.map(r => `<li>${r}</li>`).join('')}</ul>` : '<p class="sutil">Sin hallazgos registrados.</p>'}`;
@@ -98,9 +87,9 @@ export async function renderOdontograma(el, pacienteId, soloLectura = false) {
     });
     $('#guardar', el).onclick = async () => {
       try {
-        reg = reg ? await db.update('odontogramas', reg.id, { tipo: datos.tipo, dientes: datos.dientes }) : await db.create('odontogramas', datos);
+        reg = reg ? await db.update('odontogramas', reg.id, datos) : await db.create('odontogramas', datos);
         datos = structuredClone(reg); pendiente = false; toast('Odontograma guardado'); pintar();
-      } catch (e) { toast(mensajeError(e), 'error'); }
+      } catch (e) { toast(e.message, 'error'); }
     };
   };
   pintar();

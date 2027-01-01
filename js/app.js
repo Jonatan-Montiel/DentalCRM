@@ -1,10 +1,9 @@
 import { db, usarModoDemo, usarClinica, guardada } from './db.js';
 import { sembrarDemo } from './seed.js';
-import { esc, toast, $, puede, mensajeError } from './ui.js';
+import { esc, toast, $, puede } from './ui.js';
 import { ROLES, etiqueta } from './catalogos.js';
 import { iniciarNativo, enlaceApk } from './nativo.js';
 import { icono } from './iconos.js';
-import { avisarBorrador, olvidarBorradores } from './vistas/odontograma.js';
 
 const RUTAS = [
   { ruta: 'inicio', titulo: 'Inicio', modulo: './vistas/dashboard.js', roles: ['admin', 'doctor', 'recepcion'] },
@@ -25,7 +24,7 @@ const enBarra = () => ['inicio', 'agenda', 'pacientes', puedeVer('pagos') ? 'pag
 export const rutasFueraDeBarra = () => visibles().filter(r => !enBarra().includes(r.ruta));
 
 function errorConexion(e) {
-  document.getElementById('app').innerHTML = `<div class="cargando">Error al conectar: ${esc(mensajeError(e))}<br><button class="btn" id="irdemo">Usar el modo demo</button> <button class="btn" id="reset">Restablecer conexión</button></div>`;
+  document.getElementById('app').innerHTML = `<div class="cargando">Error al conectar: ${esc(e?.message || e)}<br><button class="btn" id="irdemo">Usar el modo demo</button> <button class="btn" id="reset">Restablecer conexión</button></div>`;
   document.getElementById('irdemo').onclick = () => { usarModoDemo(); location.reload(); };
   document.getElementById('reset').onclick = () => { localStorage.removeItem('dentalcrm_conexion'); usarClinica(); location.reload(); };
 }
@@ -45,7 +44,6 @@ async function arrancar() {
   if (db.modo === 'supabase') {
     const { data } = await db.sb.auth.getSession();
     if (!data.session) db.usuario = null;
-    if (db.usuario) await db.revisarBase();
   }
   await (db.usuario ? montar() : login());
 }
@@ -53,16 +51,15 @@ async function arrancar() {
 // ---------- Login ----------
 async function login() {
   const app = document.getElementById('app');
-  // En Supabase la configuración solo se puede leer con sesión
-  const clinica = db.modo === 'local' ? await db.getConfig('clinica', {}) : null;
+  const clinica = await db.getConfig('clinica', {}).catch(() => ({}));
   if (db.modo === 'local') {
     const usuarios = await db.list('usuarios');
     app.innerHTML = `<div class="login"><div class="login-caja">
       <div class="login-logo">🦷</div><h1>${esc(clinica?.nombre || 'DentalCRM')}</h1>
       <p class="sutil">Modo demo · los datos se guardan en este navegador</p>
       <form id="flogin" class="form-grid">
-        <div class="campo completo"><label for="lu">Usuario</label><select id="lu" name="u">${usuarios.map(u => `<option value="${esc(u.id)}">${esc(u.nombre)} · ${esc(etiqueta(ROLES, u.rol))}</option>`).join('')}</select></div>
-        <div class="campo completo"><label for="lpin">PIN</label><input id="lpin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Demo: 1234 admin · 0000 recepción · 1111 doctor"></div>
+        <div class="campo completo"><label>Usuario</label><select name="u">${usuarios.map(u => `<option value="${u.id}">${esc(u.nombre)} · ${esc(etiqueta(ROLES, u.rol))}</option>`).join('')}</select></div>
+        <div class="campo completo"><label>PIN</label><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Demo: 1234 admin · 0000 recepción · 1111 doctor"></div>
         <button class="btn primario completo">Entrar</button>
       </form><button class="btn completo" id="irclinica" style="margin-top:8px">Usar la base de la clínica</button>
       ${guardada() ? '<button class="btn completo" id="irfija" style="margin-top:8px">Borrar la conexión guardada en este equipo</button>' : ''}
@@ -80,8 +77,8 @@ async function login() {
     app.innerHTML = `<div class="login"><div class="login-caja">
       <div class="login-logo">🦷</div><h1>${esc(clinica?.nombre || 'DentalCRM')}</h1>
       <form id="flogin" class="form-grid">
-        <div class="campo completo"><label for="lmail">Correo</label><input id="lmail" name="email" type="email" required autocomplete="username"></div>
-        <div class="campo completo"><label for="lpass">Contraseña</label><input id="lpass" name="pass" type="password" required autocomplete="current-password"></div>
+        <div class="campo completo"><label>Correo</label><input name="email" type="email" required autocomplete="username"></div>
+        <div class="campo completo"><label>Contraseña</label><input name="pass" type="password" required autocomplete="current-password"></div>
         <button class="btn primario completo">Entrar</button>
       </form><button class="btn completo" id="irdemo" style="margin-top:8px">Probar el modo demo</button>
       <div id="apk" class="form-grid" style="margin-top:12px"></div></div></div>`;
@@ -89,19 +86,14 @@ async function login() {
     $('#irdemo').onclick = () => { usarModoDemo(); location.reload(); };
     $('#flogin').onsubmit = async (e) => {
       e.preventDefault();
-      const boton = e.target.querySelector('.primario'); boton.disabled = true;
-      try {
-        const { error } = await db.sb.auth.signInWithPassword({ email: e.target.email.value, password: e.target.pass.value });
-        if (error) throw error;
-        await db.revisarBase();
-        const [perfil] = await db.list('usuarios', { email: e.target.email.value.toLowerCase() });
-        if (!perfil) throw new Error('Tu usuario no tiene perfil en la tabla usuarios');
-        db.usuario = perfil;
-        // Primera vez: carga configuración inicial (sin pacientes de ejemplo)
-        if (!(await db.getConfig('clinica'))) await sembrarDemo({ ejemplos: false });
-        entrar(perfil);
-      } catch (err) { db.usuario = null; toast(mensajeError(err), 'error'); }
-      finally { boton.disabled = false; }
+      const { error } = await db.sb.auth.signInWithPassword({ email: e.target.email.value, password: e.target.pass.value });
+      if (error) return toast(error.message, 'error');
+      const [perfil] = await db.list('usuarios', { email: e.target.email.value.toLowerCase() });
+      if (!perfil) return toast('Tu usuario no tiene perfil en la tabla usuarios', 'error');
+      db.usuario = perfil;
+      // Primera vez: carga configuración inicial (sin pacientes de ejemplo)
+      if (!(await db.getConfig('clinica'))) await sembrarDemo({ ejemplos: false });
+      entrar(perfil);
     };
   }
 }
@@ -117,8 +109,6 @@ function entrar(u) {
 export async function salir() {
   sessionStorage.removeItem('dentalcrm_usuario');
   db.usuario = null;
-  window.onhashchange = null;
-  olvidarBorradores();
   if (db.modo === 'supabase') await db.sb.auth.signOut();
   login();
 }
@@ -156,7 +146,6 @@ async function navegar() {
   cont.innerHTML = '<div class="cargando">Cargando…</div>';
   try {
     vistaActual?.destruir?.();
-    avisarBorrador();
     const mod = await import(r.modulo);
     vistaActual = mod;
     await mod.render(cont, params.map(decodeURIComponent));
@@ -164,7 +153,7 @@ async function navegar() {
     window.scrollTo(0, 0);
   } catch (e) {
     console.error(e);
-    cont.innerHTML = `<div class="vacio"><p>Ocurrió un error: ${esc(mensajeError(e))}</p></div>`;
+    cont.innerHTML = `<div class="vacio"><p>Ocurrió un error: ${esc(e.message)}</p></div>`;
   }
 }
 export function recargarVista() { navegar(); }

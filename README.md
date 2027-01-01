@@ -58,7 +58,7 @@ aparece el botón **📱 Descargar app Android**. El resultado de la prueba en e
 ## Conectar Supabase (producción)
 
 1. Crea un proyecto en [supabase.com](https://supabase.com) (región más cercana: `us-east` o `us-west`).
-2. **SQL Editor** → pega y ejecuta `supabase/schema.sql`. Después ejecuta las líneas del final con el correo del administrador. El mismo archivo sirve para actualizar una base existente.
+2. **SQL Editor** → pega y ejecuta `supabase/schema.sql` (antes cambia el correo del administrador al final).
 3. **Authentication → Users → Add user**: crea el usuario con ese mismo correo y una contraseña.
 4. En **Authentication → URL Configuration** agrega la URL de tu GitHub Pages.
 5. Pon la **Project URL** y la **anon key** (Settings → API) en `CONEXION_FIJA` dentro de `js/db.js`. Así la web y la app Android
@@ -82,7 +82,7 @@ Los cambios se hacen en el código, no desde la app, para mantener el sistema li
 
 ### Integraciones incluidas
 
-- **`captura-prospecto`:** endpoint para formularios web (exige el secreto `CAPTURA_TOKEN` en el header `x-token`), Facebook Lead Ads (vía Zapier, Make o n8n), etc. Evita duplicados y asigna doctor.
+- **`captura-prospecto`:** endpoint público para formularios web, Facebook Lead Ads (vía Zapier, Make o n8n), etc. Evita duplicados y asigna doctor.
 - **`admin-usuarios`:** el administrador crea la cuenta de acceso de cada usuario o le cambia la contraseña desde Configuración → Usuarios, sin entrar al panel de Supabase. Ya está desplegada (con verificación de JWT).
 - **`recordatorios-whatsapp`:** recordatorios automáticos un día antes con WhatsApp Cloud API (plantilla aprobada por Meta) y programación con `pg_cron`.
 - **WhatsApp manual:** botón de recordatorio con un toque (wa.me).
@@ -93,18 +93,8 @@ Los cambios se hacen en el código, no desde la app, para mantener el sistema li
 supabase login
 supabase link --project-ref TU_REF
 supabase functions deploy captura-prospecto --no-verify-jwt
-supabase functions deploy recordatorios-whatsapp   # solo responde a la llave de servicio
+supabase functions deploy recordatorios-whatsapp
 supabase secrets set WHATSAPP_TOKEN=... WHATSAPP_PHONE_ID=... WHATSAPP_TEMPLATE=recordatorio_cita CAPTURA_TOKEN=...
-```
-
-## Actualizar supabase-js
-
-La librería va incluida en `js/vendor/supabase.js` con versión fija. Para cambiarla, en una carpeta aparte:
-
-```bash
-npm i @supabase/supabase-js@VERSION esbuild
-echo "export { createClient } from '@supabase/supabase-js'" > s.js
-npx esbuild s.js --bundle --minify --format=esm --target=es2020 --outfile=supabase.js
 ```
 
 ## Estructura
@@ -119,8 +109,7 @@ css/app.css
 js/
   app.js          login, layout, router y roles
   nativo.js       puente con la app Android (compartir, imprimir, botón atrás)
-  db.js           capa de datos (demo/localStorage y Supabase)
-  vendor/         supabase-js incluido, con versión fija
+  db.js           capa de datos (demo/localStorage y Supabase) + bitácora
   reglas.js       reglas de negocio (triggers) por objeto y evento
   iconos.js       íconos de línea (SVG)
   ui.js           formularios, modales y formatos

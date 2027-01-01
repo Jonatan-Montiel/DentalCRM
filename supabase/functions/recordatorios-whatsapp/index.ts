@@ -8,14 +8,11 @@
 //   select cron.schedule('recordatorios', '0 17 * * *', $$
 //     select net.http_post(url := 'https://TU-PROYECTO.supabase.co/functions/v1/recordatorios-whatsapp',
 //       headers := '{"Authorization": "Bearer TU_SERVICE_ROLE_KEY"}'::jsonb) $$);
-import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const TZ = 'America/Mexico_City';
 
-Deno.serve(async (req) => {
-  // Solo la tarea programada, que manda la llave de servicio. La verificación de JWT no basta: la anon key es pública.
-  if (req.headers.get('authorization') !== `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`) return new Response('No autorizado', { status: 401 });
-
+Deno.serve(async () => {
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const token = Deno.env.get('WHATSAPP_TOKEN');
   const phoneId = Deno.env.get('WHATSAPP_PHONE_ID');

@@ -1,7 +1,6 @@
 -- =====================================================================
 -- DentalCRM · Esquema para Supabase (PostgreSQL)
 -- Ejecuta este archivo completo en: Supabase > SQL Editor > New query
--- Se puede volver a ejecutar sobre una base existente para actualizarla: no borra registros.
 -- =====================================================================
 
 -- ---------- Tablas ----------
@@ -107,14 +106,6 @@ create table if not exists notas_clinicas (
   motivo text, subjetivo text, objetivo text, diagnostico text, plan text, ta text, fc text
 );
 
--- Antecedentes médicos aparte de la ficha: recepción ve la ficha, pero no esto
-create table if not exists antecedentes_medicos (
-  id text primary key default gen_random_uuid()::text,
-  creado timestamptz default now(), actualizado timestamptz,
-  paciente_id text unique not null references pacientes(id) on delete cascade,
-  texto text
-);
-
 create table if not exists odontogramas (
   id text primary key default gen_random_uuid()::text,
   creado timestamptz default now(), actualizado timestamptz,
@@ -134,26 +125,6 @@ create table if not exists config (
   clave text unique not null, valor jsonb
 );
 
--- Un paciente con citas, tratamientos, pagos o expediente no se puede eliminar (NOM-004: conservar 5 años)
-do $$
-declare t text;
-begin
-  foreach t in array array['citas','tratamientos','pagos','notas_clinicas','odontogramas']
-  loop
-    execute format('alter table %I drop constraint if exists %I', t, t || '_paciente_id_fkey');
-    execute format('alter table %I add constraint %I foreign key (paciente_id) references pacientes(id) on delete restrict', t, t || '_paciente_id_fkey');
-  end loop;
-end $$;
-
--- Bases anteriores: pasa los antecedentes de la ficha a su tabla y deja vacía la columna vieja
-insert into antecedentes_medicos (paciente_id, texto)
-  select id, antecedentes from pacientes where antecedentes is not null and antecedentes <> ''
-  on conflict (paciente_id) do nothing;
-update pacientes p set antecedentes = null
-  where antecedentes is not null and (antecedentes = '' or exists (select 1 from antecedentes_medicos a where a.paciente_id = p.id and a.texto = p.antecedentes));
-alter table pacientes drop constraint if exists antecedentes_en_su_tabla;
-alter table pacientes add constraint antecedentes_en_su_tabla check (antecedentes is null);
-
 -- ---------- Seguridad (Row Level Security) ----------
 -- Rol del usuario autenticado, según su correo en la tabla usuarios
 create or replace function rol_actual() returns text
@@ -167,52 +138,31 @@ grant execute on function rol_actual() to authenticated;
 do $$
 declare t text;
 begin
-  foreach t in array array['doctores','sillones','procedimientos','usuarios','pacientes','prospectos','citas','tratamientos','pagos','notas_clinicas','antecedentes_medicos','odontogramas','bitacora','config']
+  foreach t in array array['doctores','sillones','procedimientos','usuarios','pacientes','prospectos','citas','tratamientos','pagos','notas_clinicas','odontogramas','bitacora','config']
   loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists "lectura" on %I', t);
     execute format('drop policy if exists "escritura" on %I', t);
-    execute format('drop policy if exists "alta" on %I', t);
-    execute format('drop policy if exists "cambio" on %I', t);
-    execute format('drop policy if exists "baja" on %I', t);
   end loop;
 end $$;
 
--- Lectura: cualquier usuario con perfil. Expediente, antecedentes y odontograma: solo admin y doctores.
+-- Lectura: cualquier usuario con perfil. Expediente y odontograma: solo admin y doctores.
 create policy "lectura" on usuarios for select to authenticated
   using (rol_actual() is not null or lower(email) = lower(auth.jwt() ->> 'email'));
 do $$
 declare t text;
 begin
-  foreach t in array array['doctores','sillones','procedimientos','pacientes','prospectos','citas','tratamientos','pagos','config']
+  foreach t in array array['doctores','sillones','procedimientos','pacientes','prospectos','citas','tratamientos','pagos','bitacora','config']
   loop
     execute format('create policy "lectura" on %I for select to authenticated using (rol_actual() is not null)', t);
-  end loop;
-  foreach t in array array['prospectos','citas','tratamientos']
-  loop
     execute format('create policy "escritura" on %I for all to authenticated using (rol_actual() is not null) with check (rol_actual() is not null)', t);
   end loop;
-  -- Sin política de borrado: el expediente se corrige, no se elimina
-  foreach t in array array['notas_clinicas','antecedentes_medicos','odontogramas']
+  foreach t in array array['notas_clinicas','odontogramas']
   loop
     execute format('create policy "lectura" on %I for select to authenticated using (rol_actual() in (''admin'',''doctor''))', t);
-    execute format('create policy "alta" on %I for insert to authenticated with check (rol_actual() in (''admin'',''doctor''))', t);
-    execute format('create policy "cambio" on %I for update to authenticated using (rol_actual() in (''admin'',''doctor'')) with check (rol_actual() in (''admin'',''doctor''))', t);
+    execute format('create policy "escritura" on %I for all to authenticated using (rol_actual() in (''admin'',''doctor'')) with check (rol_actual() in (''admin'',''doctor''))', t);
   end loop;
 end $$;
--- Pacientes: todos registran y editan; solo el administrador elimina
-create policy "alta" on pacientes for insert to authenticated with check (rol_actual() is not null);
-create policy "cambio" on pacientes for update to authenticated using (rol_actual() is not null) with check (rol_actual() is not null);
-create policy "baja" on pacientes for delete to authenticated using (rol_actual() = 'admin');
--- Pagos: los registran y modifican administración y recepción
-create policy "escritura" on pagos for all to authenticated using (rol_actual() in ('admin','recepcion')) with check (rol_actual() in ('admin','recepcion'));
--- Bitácora: nadie la escribe desde la app (la llena el trigger de abajo). Recepción no ve los movimientos clínicos.
-create policy "lectura" on bitacora for select to authenticated using (
-  rol_actual() in ('admin','doctor')
-  or (rol_actual() = 'recepcion'
-      and entidad not in ('notas_clinicas','antecedentes_medicos','odontogramas')
-      and not (entidad = 'pacientes' and coalesce(cambios ? 'antecedentes', false)))
-);
 -- Catálogos y usuarios: solo el administrador los modifica
 create policy "escritura" on usuarios for all to authenticated using (rol_actual() = 'admin') with check (rol_actual() = 'admin');
 drop policy if exists "escritura" on doctores;
@@ -224,46 +174,6 @@ create policy "escritura" on procedimientos for all to authenticated using (rol_
 -- config: todos leen; solo admin escribe
 drop policy if exists "escritura" on config;
 create policy "escritura" on config for all to authenticated using (rol_actual() = 'admin') with check (rol_actual() = 'admin');
-
--- ---------- Bitácora automática ----------
--- La escribe la base, con el usuario de la sesión: la app no puede alterarla ni omitirla.
-create or replace function registrar_bitacora() returns trigger
-language plpgsql security definer set search_path = public as $$
-declare
-  correo text := auth.jwt() ->> 'email';
-  quien text := coalesce((select nombre from usuarios where lower(email) = lower(correo) limit 1), correo, 'sistema');
-  antes jsonb := case when tg_op <> 'INSERT' then to_jsonb(old) - 'pin' - 'antecedentes' end;
-  ahora jsonb := case when tg_op <> 'DELETE' then to_jsonb(new) - 'pin' - 'antecedentes' end;
-  detalle jsonb;
-begin
-  if tg_op = 'UPDATE' then
-    select jsonb_object_agg(k, jsonb_build_object('de', antes -> k, 'a', ahora -> k)) into detalle
-      from jsonb_object_keys(ahora) k where k <> 'actualizado' and antes -> k is distinct from ahora -> k;
-    if detalle is null then return null; end if;
-  else
-    detalle := coalesce(ahora, antes);
-  end if;
-  insert into bitacora (entidad, registro_id, accion, usuario, cambios)
-  values (tg_table_name, coalesce(ahora, antes) ->> 'id',
-    case tg_op when 'INSERT' then 'crear' when 'UPDATE' then 'actualizar' else 'eliminar' end, quien, detalle);
-  return null;
-end $$;
-revoke execute on function registrar_bitacora() from public, anon, authenticated;
-do $$
-declare t text;
-begin
-  foreach t in array array['doctores','sillones','procedimientos','usuarios','pacientes','prospectos','citas','tratamientos','pagos','notas_clinicas','antecedentes_medicos','odontogramas']
-  loop
-    execute format('drop trigger if exists bitacora_auto on %I', t);
-    execute format('create trigger bitacora_auto after insert or update or delete on %I for each row execute function registrar_bitacora()', t);
-  end loop;
-end $$;
-
--- La app revisa esta versión al entrar: si la base es anterior, avisa en vez de funcionar a medias.
--- Súbela junto con VERSION_BASE en js/db.js cuando un cambio del esquema sea obligatorio.
-create or replace function version_esquema() returns int language sql immutable set search_path = public as $$ select 2 $$;
-revoke execute on function version_esquema() from public, anon;
-grant execute on function version_esquema() to authenticated;
 
 -- Límite del plan: 5 doctores y 5 sillones
 create or replace function limite_registros() returns trigger language plpgsql set search_path = public as $$
@@ -280,7 +190,7 @@ create trigger limite_sillones before insert on sillones for each row execute fu
 
 -- ---------- Primer usuario administrador ----------
 -- 1) Crea el usuario en Authentication > Users (correo + contraseña)
--- 2) Quita los guiones, cambia el correo y ejecuta solo estas líneas:
--- insert into usuarios (nombre, rol, email)
--- values ('Administrador', 'admin', 'TU_CORREO@ejemplo.com')
--- on conflict (email) do nothing;
+-- 2) Cambia el correo aquí y ejecuta:
+insert into usuarios (nombre, rol, email)
+values ('Administrador', 'admin', 'TU_CORREO@ejemplo.com')
+on conflict (email) do nothing;

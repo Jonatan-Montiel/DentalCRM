@@ -1,6 +1,6 @@
 // Formularios y utilerías compartidas entre vistas.
 import { db } from '../db.js';
-import { modal, formHtml, leerForm, toast, puede, esc, dinero, nombreCompleto, fecha, hora, isoDia, confirmar, $ } from '../ui.js';
+import { modal, formHtml, leerForm, toast, esc, dinero, nombreCompleto, fecha, hora, isoDia, confirmar, $ } from '../ui.js';
 import { descargar, imprimirHtml, abrirExterno } from '../nativo.js';
 import { ETAPAS_PROSPECTO, ETAPAS_TRATAMIENTO, ESTADOS_CITA, ORIGENES, METODOS_PAGO } from '../catalogos.js';
 
@@ -14,15 +14,6 @@ export async function catalogos() {
 }
 
 const opsDe = (lista, txt = x => x.nombre) => lista.map(x => ({ v: x.id, t: txt(x) }));
-// Solo activos, más el que ya tiene el registro aunque esté inactivo (para no cambiarlo sin querer)
-const opsActivos = (lista, actual) => opsDe(lista.filter(x => x.activo !== false || x.id === actual), x => x.nombre + (x.activo === false ? ' (inactivo)' : ''));
-
-// Saldo por tratamiento: aceptados, en curso y terminados menos los pagos ligados a cada uno
-export function saldosPorCobrar(trats, pagos) {
-  const pagado = {}; pagos.forEach(p => { if (p.tratamiento_id) pagado[p.tratamiento_id] = (pagado[p.tratamiento_id] || 0) + Number(p.monto); });
-  return trats.filter(t => ['aceptado', 'en_tratamiento', 'terminado'].includes(t.etapa))
-    .map(t => ({ t, saldo: Number(t.total || 0) - (pagado[t.id] || 0) })).filter(x => x.saldo > 0);
-}
 
 // ---------- WhatsApp ----------
 export function telefonoMx(t) {
@@ -54,13 +45,7 @@ export function descargarIcs(cita, cat) {
 }
 
 // ---------- Paciente ----------
-// Antecedentes: tabla aparte, solo para administración y doctores
-export async function antecedentesDe(pacienteId) {
-  return (await db.list('antecedentes_medicos', { paciente_id: pacienteId }))[0] || null;
-}
 export async function editarPaciente(p = null) {
-  const clinico = puede('admin', 'doctor');
-  const ant = clinico && p ? await antecedentesDe(p.id) : null;
   const campos = [
     { clave: 'nombre', etiqueta: 'Nombre(s)', requerido: true },
     { clave: 'apellidos', etiqueta: 'Apellidos', requerido: true },
@@ -73,22 +58,15 @@ export async function editarPaciente(p = null) {
     { clave: 'aseguradora', etiqueta: 'Aseguradora' },
     { clave: 'origen', etiqueta: '¿Cómo nos conoció?', tipo: 'select', opciones: ORIGENES },
     { clave: 'alergias', etiqueta: 'Alergias', placeholder: 'Ej. penicilina, látex' },
-    ...(clinico ? [{ clave: 'antecedentes', etiqueta: 'Antecedentes médicos', tipo: 'textarea', ancho: 'completo', placeholder: 'Diabetes, hipertensión, embarazo, medicamentos…' }] : [])
+    { clave: 'antecedentes', etiqueta: 'Antecedentes médicos', tipo: 'textarea', ancho: 'completo', placeholder: 'Diabetes, hipertensión, embarazo, medicamentos…' }
   ];
-  let guardado = p; // si fallan los antecedentes, al reintentar no se duplica el paciente
   return new Promise(res => modal({
-    titulo: p ? 'Editar paciente' : 'Nuevo paciente', ancho: 'ancho', cuerpo: formHtml(campos, { ...p, antecedentes: ant?.texto ?? p?.antecedentes }), alCerrar: () => res(null),
+    titulo: p ? 'Editar paciente' : 'Nuevo paciente', ancho: 'ancho', cuerpo: formHtml(campos, p || {}),
     acciones: [{ texto: 'Cancelar', onClick: () => res(null) }, {
       texto: 'Guardar', clase: 'primario', onClick: async (m) => {
-        const { antecedentes: texto, ...datos } = leerForm(m, campos);
-        if (clinico) datos.antecedentes = null;
-        guardado = guardado ? await db.update('pacientes', guardado.id, datos) : await db.create('pacientes', datos);
-        if (clinico) {
-          const previo = await antecedentesDe(guardado.id);
-          if (previo) { if ((previo.texto || '') !== texto) await db.update('antecedentes_medicos', previo.id, { texto }); }
-          else if (texto) await db.create('antecedentes_medicos', { paciente_id: guardado.id, texto });
-        }
-        toast('Paciente guardado'); res(guardado);
+        const datos = leerForm(m, campos);
+        const r = p ? await db.update('pacientes', p.id, datos) : await db.create('pacientes', datos);
+        toast('Paciente guardado'); res(r);
       }
     }]
   }));
@@ -104,16 +82,15 @@ export async function validarEmpalme(cita) {
   if (cita.sillon_id && activas.some(c => c.sillon_id === cita.sillon_id)) throw new Error('El sillón ya está ocupado en ese horario');
 }
 
-// prospecto: si se agenda a alguien que aún no es paciente, se registra solo cuando la cita se guarda
-export async function editarCita(cita = null, defaults = {}, prospecto = null) {
+export async function editarCita(cita = null, defaults = {}) {
   const cat = await catalogos();
   const clinica = await db.getConfig('clinica', {});
-  const v = { estado: 'programada', ...cita, ...defaults };
+  const v = cita || { estado: 'programada', ...defaults };
   if (!cita && v.inicio && !v.fin) v.fin = new Date(new Date(v.inicio).getTime() + (clinica.duracion_cita || 30) * 60000).toISOString();
   const campos = [
-    { clave: 'paciente_id', etiqueta: 'Paciente', tipo: 'select', requerido: true, ancho: 'completo', opciones: [...(prospecto ? [{ v: 'prospecto', t: `${prospecto.nombre} (se registra al guardar)` }] : []), ...opsDe(cat.pacientes, nombreCompleto)] },
-    { clave: 'doctor_id', etiqueta: 'Doctor', tipo: 'select', requerido: true, opciones: opsActivos(cat.doctores, v.doctor_id) },
-    { clave: 'sillon_id', etiqueta: 'Sillón', tipo: 'select', opciones: opsActivos(cat.sillones, v.sillon_id) },
+    { clave: 'paciente_id', etiqueta: 'Paciente', tipo: 'select', requerido: true, ancho: 'completo', opciones: opsDe(cat.pacientes, nombreCompleto) },
+    { clave: 'doctor_id', etiqueta: 'Doctor', tipo: 'select', requerido: true, opciones: opsDe(cat.doctores.filter(d => d.activo !== false)) },
+    { clave: 'sillon_id', etiqueta: 'Sillón', tipo: 'select', opciones: opsDe(cat.sillones.filter(s => s.activo !== false)) },
     { clave: 'inicio', etiqueta: 'Inicio', tipo: 'datetime', requerido: true },
     { clave: 'fin', etiqueta: 'Fin', tipo: 'datetime', requerido: true },
     { clave: 'motivo', etiqueta: 'Motivo / procedimiento', ancho: 'completo' },
@@ -138,13 +115,12 @@ export async function editarCita(cita = null, defaults = {}, prospecto = null) {
       texto: 'Guardar', clase: 'primario', onClick: async (m) => {
         const datos = leerForm(m, campos);
         await validarEmpalme({ ...datos, id: cita?.id });
-        if (datos.paciente_id === 'prospecto') datos.paciente_id = (await convertirProspecto(prospecto)).id;
         const r = cita ? await db.update('citas', cita.id, datos) : await db.create('citas', datos);
         toast('Cita guardada'); res(r);
       }
     });
     acciones[acciones.length - 2].onClick = () => res(null);
-    const m = modal({ titulo: cita ? 'Cita' : 'Nueva cita', alCerrar: () => res(null), cuerpo: formHtml(campos, v) + (cat.pacientes.length ? '' : '<p class="sutil">Primero registra un paciente.</p>') + '<p class="sutil" style="margin-top:10px">¿Paciente nuevo? <a href="#" id="nuevoPac">Regístralo aquí</a></p>', acciones });
+    const m = modal({ titulo: cita ? 'Cita' : 'Nueva cita', cuerpo: formHtml(campos, v) + (cat.pacientes.length ? '' : '<p class="sutil">Primero registra un paciente.</p>') + '<p class="sutil" style="margin-top:10px">¿Paciente nuevo? <a href="#" id="nuevoPac">Regístralo aquí</a></p>', acciones });
     // Ajustar fin automáticamente al cambiar inicio
     const fIni = m.querySelector('[name=inicio]'), fFin = m.querySelector('[name=fin]');
     fIni.addEventListener('change', () => {
@@ -158,7 +134,7 @@ export async function editarCita(cita = null, defaults = {}, prospecto = null) {
       e.preventDefault();
       const snapshot = leerSinValidar(m);
       const p = await editarPaciente();
-      editarCita(cita, { ...v, ...snapshot, paciente_id: p?.id || snapshot.paciente_id }, prospecto).then(res);
+      editarCita(cita, { ...v, ...snapshot, paciente_id: p?.id || snapshot.paciente_id }).then(res);
     };
   });
 }
@@ -191,7 +167,7 @@ export async function editarProspecto(pr = null) {
     { clave: 'notas', etiqueta: 'Notas', tipo: 'textarea', ancho: 'completo' }
   ];
   return new Promise(res => modal({
-    titulo: pr ? 'Prospecto' : 'Nuevo prospecto', alCerrar: () => res(null), cuerpo: formHtml(campos, pr || {}),
+    titulo: pr ? 'Prospecto' : 'Nuevo prospecto', cuerpo: formHtml(campos, pr || {}),
     acciones: [
       ...(pr ? [{ texto: '🗑', clase: 'chico', onClick: async () => { if (await confirmar('¿Eliminar prospecto?')) { await db.remove('prospectos', pr.id); res(true); } } }] : []),
       { texto: 'Cancelar', onClick: () => res(null) },
@@ -207,9 +183,6 @@ export async function editarProspecto(pr = null) {
 
 // Convierte prospecto -> paciente (como "Convert Lead" en CX Sales)
 export async function convertirProspecto(pr) {
-  // Si ya se convirtió (otro clic u otra persona), se usa ese paciente
-  const ya = (await db.get('prospectos', pr.id))?.paciente_id;
-  if (ya) return db.get('pacientes', ya);
   const [nombre, ...resto] = String(pr.nombre).trim().split(/\s+/);
   const p = await db.create('pacientes', { nombre, apellidos: resto.join(' '), telefono: pr.telefono, email: pr.email, origen: pr.origen, prospecto_id: pr.id });
   await db.update('prospectos', pr.id, { etapa: 'convertido', paciente_id: p.id });
@@ -233,7 +206,7 @@ export async function editarPago(pago = null, defaults = {}) {
   ];
   return new Promise(res => {
     const m = modal({
-      titulo: pago ? 'Pago' : 'Registrar pago', alCerrar: () => res(null), cuerpo: formHtml(campos, pago || defaults),
+      titulo: pago ? 'Pago' : 'Registrar pago', cuerpo: formHtml(campos, pago || defaults),
       acciones: [
         ...(pago ? [{ texto: '🗑', clase: 'chico', onClick: async () => { if (await confirmar('¿Eliminar pago?')) { await db.remove('pagos', pago.id); res(true); } } }] : []),
         { texto: 'Cancelar', onClick: () => res(null) },
@@ -260,7 +233,7 @@ export async function editarTratamiento(t = null, defaults = {}) {
   const v = t ? structuredClone(t) : { etapa: 'presupuesto', items: [], descuento: 0, ...defaults };
   const campos = [
     { clave: 'paciente_id', etiqueta: 'Paciente', tipo: 'select', requerido: true, opciones: opsDe(cat.pacientes, nombreCompleto) },
-    { clave: 'doctor_id', etiqueta: 'Doctor', tipo: 'select', requerido: true, opciones: opsActivos(cat.doctores, v.doctor_id) },
+    { clave: 'doctor_id', etiqueta: 'Doctor', tipo: 'select', requerido: true, opciones: opsDe(cat.doctores) },
     { clave: 'titulo', etiqueta: 'Título', requerido: true, placeholder: 'Ej. Rehabilitación sector posterior' },
     { clave: 'etapa', etiqueta: 'Etapa', tipo: 'select', requerido: true, opciones: ETAPAS_TRATAMIENTO },
     { clave: 'descuento', etiqueta: 'Descuento (MXN)', tipo: 'number' },
@@ -268,21 +241,21 @@ export async function editarTratamiento(t = null, defaults = {}) {
   ];
   let items = v.items || [];
   const filas = () => items.map((it, i) => `<tr>
-      <td><input aria-label="Descripción" data-i="${i}" data-k="descripcion" value="${esc(it.descripcion)}"></td>
-      <td data-et="Pieza"><input aria-label="Pieza" data-i="${i}" data-k="diente" value="${esc(it.diente || '')}" placeholder="Pieza"></td>
-      <td data-et="Cantidad"><input aria-label="Cantidad" data-i="${i}" data-k="cantidad" type="number" min="1" value="${esc(it.cantidad)}"></td>
-      <td data-et="Precio"><input aria-label="Precio" data-i="${i}" data-k="precio" type="number" step="any" value="${esc(it.precio)}"></td>
-      <td data-et="Estado"><select aria-label="Estado" data-i="${i}" data-k="estado"><option value="pendiente" ${it.estado === 'pendiente' ? 'selected' : ''}>Pendiente</option><option value="realizado" ${it.estado === 'realizado' ? 'selected' : ''}>Realizado</option></select></td>
-      <td><button class="btn-icono" data-quitar="${i}" aria-label="Quitar procedimiento">✕</button></td></tr>`).join('');
+      <td><input data-i="${i}" data-k="descripcion" value="${esc(it.descripcion)}"></td>
+      <td style="width:70px"><input data-i="${i}" data-k="diente" value="${esc(it.diente || '')}" placeholder="Pieza"></td>
+      <td style="width:60px"><input data-i="${i}" data-k="cantidad" type="number" min="1" value="${it.cantidad}"></td>
+      <td style="width:110px"><input data-i="${i}" data-k="precio" type="number" step="any" value="${it.precio}"></td>
+      <td style="width:120px"><select data-i="${i}" data-k="estado"><option value="pendiente" ${it.estado === 'pendiente' ? 'selected' : ''}>Pendiente</option><option value="realizado" ${it.estado === 'realizado' ? 'selected' : ''}>Realizado</option></select></td>
+      <td style="width:34px"><button class="btn-icono" data-quitar="${i}">✕</button></td></tr>`).join('');
   const total = () => items.reduce((s, i) => s + Number(i.precio || 0) * Number(i.cantidad || 1), 0);
   const cuerpo = formHtml(campos, v) + `
     <h3 style="margin:18px 0 8px">Procedimientos</h3>
-    <div style="display:flex;gap:8px;margin-bottom:8px"><select id="addProc"><option value="">+ Agregar del catálogo…</option>${cat.procedimientos.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)} · ${dinero(p.precio)}</option>`).join('')}</select><button class="btn" id="addLibre">+ Libre</button></div>
-    <div class="tabla-wrap"><table class="items"><thead><tr><th>Descripción</th><th>Pieza</th><th>Cant.</th><th>Precio</th><th>Estado</th><th></th></tr></thead><tbody id="items"></tbody></table></div>
+    <div style="display:flex;gap:8px;margin-bottom:8px"><select id="addProc"><option value="">+ Agregar del catálogo…</option>${cat.procedimientos.map(p => `<option value="${p.id}">${esc(p.nombre)} · ${dinero(p.precio)}</option>`).join('')}</select><button class="btn" id="addLibre">+ Libre</button></div>
+    <div class="tabla-wrap"><table><thead><tr><th>Descripción</th><th>Pieza</th><th>Cant.</th><th>Precio</th><th>Estado</th><th></th></tr></thead><tbody id="items"></tbody></table></div>
     <p style="text-align:right;margin-top:10px">Subtotal: <b id="sub"></b> · Total: <b id="tot"></b></p>`;
   return new Promise(res => {
     const m = modal({
-      titulo: t ? 'Plan de tratamiento' : 'Nuevo presupuesto', ancho: 'ancho', cuerpo, alCerrar: () => res(null),
+      titulo: t ? 'Plan de tratamiento' : 'Nuevo presupuesto', ancho: 'ancho', cuerpo,
       acciones: [
         ...(t ? [{ texto: '🗑', clase: 'chico', onClick: async () => { if (await confirmar('¿Eliminar tratamiento?')) { await db.remove('tratamientos', t.id); res(true); } } },
         { texto: '🖨 Imprimir', onClick: () => { imprimirPresupuesto({ ...t, items }, cat); return false; } }] : []),
@@ -292,9 +265,7 @@ export async function editarTratamiento(t = null, defaults = {}) {
             const datos = leerForm(mm, campos);
             if (!items.length) throw new Error('Agrega al menos un procedimiento');
             datos.items = items.map(i => ({ ...i, cantidad: Number(i.cantidad) || 1, precio: Number(i.precio) || 0 }));
-            const desc = Number(datos.descuento || 0);
-            if (desc < 0 || desc > total()) throw new Error('El descuento no puede ser negativo ni mayor al subtotal');
-            datos.total = total() - desc;
+            datos.total = total() - Number(datos.descuento || 0);
             const r = t ? await db.update('tratamientos', t.id, datos) : await db.create('tratamientos', datos);
             toast('Tratamiento guardado'); res(r);
           }
@@ -332,7 +303,7 @@ export async function imprimirPresupuesto(t, cat) {
     <h2>Presupuesto: ${esc(t.titulo)}</h2>
     <p><b>Paciente:</b> ${esc(nombreCompleto(p))}<br><b>Doctor:</b> ${esc(d?.nombre || '')}<br><b>Fecha:</b> ${fecha(t.creado || new Date())}</p>
     <table><tr><th>Procedimiento</th><th>Pieza</th><th class="r">Cant.</th><th class="r">Precio</th><th class="r">Importe</th></tr>
-    ${t.items.map(i => `<tr><td>${esc(i.descripcion)}</td><td>${esc(i.diente || '')}</td><td class="r">${esc(i.cantidad)}</td><td class="r">${dinero(i.precio)}</td><td class="r">${dinero(i.precio * i.cantidad)}</td></tr>`).join('')}
+    ${t.items.map(i => `<tr><td>${esc(i.descripcion)}</td><td>${esc(i.diente || '')}</td><td class="r">${i.cantidad}</td><td class="r">${dinero(i.precio)}</td><td class="r">${dinero(i.precio * i.cantidad)}</td></tr>`).join('')}
     <tr><td colspan="4" class="r">Subtotal</td><td class="r">${dinero(sub)}</td></tr>
     ${t.descuento ? `<tr><td colspan="4" class="r">Descuento</td><td class="r">-${dinero(t.descuento)}</td></tr>` : ''}
     <tr><td colspan="4" class="r"><b>Total</b></td><td class="r"><b>${dinero(sub - (t.descuento || 0))}</b></td></tr></table>

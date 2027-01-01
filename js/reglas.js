@@ -2,7 +2,7 @@
 // Se mantienen en código: cada regla nueva o integración se agrega aquí.
 //
 // Estructura:  REGLAS[entidad][evento] = [ async (registro, anterior, ctx) => { ... } ]
-// Eventos:     beforeInsert, afterInsert, beforeUpdate, afterUpdate, beforeDelete, afterDelete
+// Eventos:     beforeInsert, afterInsert, beforeUpdate, afterUpdate, beforeDelete
 // En before*   se puede modificar `registro` o lanzar `new ErrorValidacion('mensaje')` para bloquear.
 import { db } from './db.js';
 
@@ -10,48 +10,18 @@ export class ErrorValidacion extends Error {}
 
 const abierto = (p) => !['convertido', 'perdido'].includes(p.etapa);
 
-// Bloquea citas fuera del horario de la clínica (al crear o al cambiar la hora)
-async function dentroDeHorario(registro, anterior) {
-  if (anterior && +new Date(anterior.inicio) === +new Date(registro.inicio)) return;
-  const clinica = await db.getConfig('clinica', {});
-  const h = new Date(registro.inicio).getHours();
-  if (h < (clinica?.hora_apertura ?? 8) || h >= (clinica?.hora_cierre ?? 20)) {
-    throw new ErrorValidacion('La cita está fuera del horario de la clínica');
-  }
-}
-
-// Un tratamiento está liquidado cuando sus pagos cubren el total
-async function estaLiquidado(t) {
-  const pagado = (await db.list('pagos', { tratamiento_id: t.id })).reduce((s, p) => s + Number(p.monto || 0), 0);
-  return pagado > 0 && pagado >= Number(t.total || 0);
-}
-async function revisarLiquidado(registro, anterior) {
-  for (const id of new Set([registro?.tratamiento_id, anterior?.tratamiento_id])) {
-    const t = id && await db.get('tratamientos', id);
-    if (!t) continue;
-    const liquidado = await estaLiquidado(t);
-    if (liquidado !== !!t.liquidado) await db.update('tratamientos', id, { liquidado }, { sinTriggers: true });
-  }
-}
-
 const REGLAS = {
-  citas: { beforeInsert: [dentroDeHorario], beforeUpdate: [dentroDeHorario] },
-
-  pacientes: {
-    beforeDelete: [
-      // El expediente se conserva: solo se elimina a quien no tiene nada registrado
+  citas: {
+    beforeInsert: [
+      // Bloquea citas fuera del horario de la clínica
       async (registro) => {
-        const con = [];
-        for (const [e, t] of [['citas', 'citas'], ['tratamientos', 'tratamientos'], ['pagos', 'pagos'], ['notas_clinicas', 'notas clínicas'], ['odontogramas', 'odontograma']]) {
-          if ((await db.list(e, { paciente_id: registro.id })).length) con.push(t);
+        const clinica = await db.getConfig('clinica', {});
+        const h = new Date(registro.inicio).getHours();
+        if (h < (clinica?.hora_apertura ?? 8) || h >= (clinica?.hora_cierre ?? 20)) {
+          throw new ErrorValidacion('La cita está fuera del horario de la clínica');
         }
-        if (con.length) throw new ErrorValidacion(`No se puede eliminar: el paciente tiene ${con.join(', ')}. Su expediente se debe conservar.`);
       }
     ]
-  },
-
-  tratamientos: {
-    beforeUpdate: [async (registro) => { registro.liquidado = await estaLiquidado(registro); }]
   },
 
   prospectos: {
@@ -68,7 +38,19 @@ const REGLAS = {
     ]
   },
 
-  pagos: { afterInsert: [revisarLiquidado], afterUpdate: [revisarLiquidado], afterDelete: [revisarLiquidado] }
+  pagos: {
+    afterInsert: [
+      // Marca el tratamiento como liquidado cuando los pagos cubren el total
+      async (registro) => {
+        if (!registro.tratamiento_id) return;
+        const t = await db.get('tratamientos', registro.tratamiento_id);
+        if (!t || t.liquidado) return;
+        const pagos = await db.list('pagos', { tratamiento_id: t.id });
+        const pagado = pagos.reduce((s, p) => s + Number(p.monto || 0), 0);
+        if (pagado >= Number(t.total || 0)) await db.update('tratamientos', t.id, { liquidado: true }, { sinTriggers: true });
+      }
+    ]
+  }
 };
 
 export async function runTriggers(entidad, evento, registro, anterior) {

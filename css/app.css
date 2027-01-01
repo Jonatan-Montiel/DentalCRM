@@ -1,7 +1,7 @@
 :root {
   --pri: #0d7377; --pri-2: #14919b; --pri-suave: #e6f4f4;
-  --fondo: #f5f7f8; --tarjeta: #fff; --borde: #e3e7ea; --texto: #1c2427; --sutil: #5a666e;
-  --rojo: #c4323a; --verde: #1c7049; --azul: #375bd2; --morado: #7d3fb5; --naranja: #a84e06;
+  --fondo: #f5f7f8; --tarjeta: #fff; --borde: #e3e7ea; --texto: #1c2427; --sutil: #6b7780;
+  --rojo: #d93f45; --verde: #23855a; --azul: #3e63dd; --morado: #8e4ec6; --naranja: #e5731a;
   --radio: 12px; --sombra: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
   --lat: 232px;
   /* Medidas compartidas: espacios, letra y alto de los controles */
@@ -78,9 +78,6 @@ table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-size: 12px; font-weight: 600; color: var(--sutil); padding: 8px 10px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
 td { padding: 10px; border-bottom: 1px solid #f0f2f4; vertical-align: middle; }
 tr.clic { cursor: pointer; } tr.clic:hover td { background: #f8fafb; }
-/* Procedimientos del presupuesto */
-.items th:nth-child(2) { width: 84px; } .items th:nth-child(3) { width: 84px; } .items th:nth-child(4) { width: 120px; } .items th:nth-child(5) { width: 142px; } .items th:nth-child(6) { width: 44px; }
-.desliza { margin: 0 0 var(--e2); font-size: var(--t-chico); color: var(--sutil); }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Chips */
@@ -159,7 +156,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--pri); outli
 .agenda .slot:hover { background: var(--pri-suave); }
 .agenda .esquina { position: sticky; top: 0; left: 0; z-index: 4; background: #fff; border-bottom: 1px solid var(--borde); }
 .cita { position: absolute; border-radius: 7px; padding: 4px 7px; font-size: 12px; color: #fff; overflow: hidden; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.2); line-height: 1.3; z-index: 1; }
-.cita:focus-visible { outline-offset: -3px; outline-color: currentColor; }
 .cita b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cita.cancelada, .cita.no_asistio { opacity: .45; text-decoration: line-through; }
 .cita.completada { opacity: .75; }
@@ -260,14 +256,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--pri); outli
   .modal { max-height: 94vh; border-radius: 16px 16px 0 0; }
   .modal-pie { padding-bottom: calc(var(--e3) + var(--abajo)); }
   .ocultar-movil { display: none; }
-  /* Cada procedimiento es un bloque: descripción arriba y sus datos abajo */
-  .items thead { display: none; }
-  .items tbody tr { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--e2); padding: var(--e3) 0; border-bottom: 1px solid var(--borde); }
-  .items td { padding: 0; border: 0; min-width: 0; }
-  .items td:first-child, .items td[colspan] { grid-column: 1 / -1; }
-  .items td[data-et]::before { content: attr(data-et); display: block; font-size: var(--t-chico); font-weight: 600; color: var(--sutil); margin-bottom: var(--e1); }
-  .items td[data-et=Estado] { grid-column: 1 / 3; }
-  .items td:last-child:not([colspan]) { align-self: end; justify-self: end; }
   .agenda { max-height: calc(100vh - 270px); }
 }
 

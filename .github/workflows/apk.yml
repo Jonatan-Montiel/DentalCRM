@@ -4,7 +4,7 @@ name: APK
 on:
   push:
     branches: [main]
-    paths-ignore: ['dl/**', 'supabase/**', '**.md']
+    paths-ignore: ['dl/**', 'supabase/**', '**.md', 'vercel.json', '.vercelignore']
   workflow_dispatch:
 permissions:
   contents: write

@@ -25,9 +25,9 @@ export async function render(el) {
     const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
     const lista = pacientes.filter(p => !q || norm(nombreCompleto(p)).includes(q) || String(p.telefono || '').includes(q) || norm(p.email).includes(q));
     $('#tabla', el).innerHTML = lista.length ? `<table><thead><tr><th>Paciente</th><th>Edad</th><th class="ocultar-movil">Teléfono</th><th class="ocultar-movil">Última visita</th><th>Próxima cita</th></tr></thead><tbody>
-      ${lista.map(p => `<tr class="clic" data-id="${p.id}"><td><b>${esc(nombreCompleto(p))}</b>${p.alergias ? ' <span title="Alergias" style="color:var(--rojo)">⚠</span>' : ''}</td><td>${edad(p.fecha_nac)}</td><td class="ocultar-movil">${esc(p.telefono || '')}</td><td class="ocultar-movil">${fecha(ultima[p.id]) || '—'}</td><td>${fecha(proxima[p.id]) || '<span class="sutil">—</span>'}</td></tr>`).join('')}
+      ${lista.map(p => `<tr class="clic" tabindex="0" data-tecla data-id="${esc(p.id)}"><td><b>${esc(nombreCompleto(p))}</b>${p.alergias ? ' <span title="Alergias" style="color:var(--rojo)">⚠</span>' : ''}</td><td>${edad(p.fecha_nac)}</td><td class="ocultar-movil">${esc(p.telefono || '')}</td><td class="ocultar-movil">${fecha(ultima[p.id]) || '—'}</td><td>${fecha(proxima[p.id]) || '<span class="sutil">—</span>'}</td></tr>`).join('')}
       </tbody></table>` : vacio(filtro ? 'Sin resultados' : 'Aún no hay pacientes');
-    el.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => location.hash = `#/paciente/${tr.dataset.id}`);
+    el.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => location.hash = `#/paciente/${encodeURIComponent(tr.dataset.id)}`);
   };
   $('#buscar', el).oninput = (e) => { filtro = e.target.value; pintar(); };
   $('#nuevo', el).onclick = async () => { const p = await editarPaciente(); if (p) location.hash = `#/paciente/${p.id}`; };

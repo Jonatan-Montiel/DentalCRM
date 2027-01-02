@@ -3,10 +3,25 @@
   "framework": null,
   "buildCommand": null,
   "installCommand": null,
+  "outputDirectory": "vercel",
+  "redirects": [
+    {
+      "source": "/((?!actualizar\\.html$).*)",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*DentalCRM-Android.*" }],
+      "destination": "/actualizar.html",
+      "permanent": false
+    },
+    {
+      "source": "/((?!actualizar\\.html$).*)",
+      "missing": [{ "type": "header", "key": "user-agent", "value": ".*DentalCRM-Android.*" }],
+      "destination": "https://dentalcrm-5ud.pages.dev/$1",
+      "permanent": false
+    }
+  ],
   "headers": [{
     "source": "/(.*)",
     "headers": [
-      { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" },
+      { "key": "Content-Security-Policy", "value": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
       { "key": "X-Content-Type-Options", "value": "nosniff" },
       { "key": "Referrer-Policy", "value": "no-referrer" },
       { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }

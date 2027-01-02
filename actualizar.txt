@@ -1,0 +1,2 @@
+con la app abierta: 1 -> 20
+sola, en segundo plano: 1 -> 20

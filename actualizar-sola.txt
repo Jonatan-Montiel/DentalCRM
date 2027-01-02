@@ -1,0 +1,20 @@
+--------- beginning of main
+01-02 07:00:47.167  6559  6559 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 07:00:47.171  6559  6559 I AndroidRuntime: Using default boot image
+01-02 07:00:47.171  6559  6559 I AndroidRuntime: Leaving lock profiling enabled
+01-02 07:00:47.257  6559  6559 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-02 07:00:47.419  6477  6545 I DCUpd   : remota=20 instalada=1
+01-02 07:00:47.501  6477  6545 I DCUpd   : APK comprobado: versión 20
+01-02 07:00:48.787  6559  6559 D AndroidRuntime: Shutting down VM
+01-02 07:00:49.740  6614  6614 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 07:00:49.745  6614  6614 I AndroidRuntime: Using default boot image
+01-02 07:00:49.746  6614  6614 I AndroidRuntime: Leaving lock profiling enabled
+01-02 07:00:49.874  6614  6614 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-02 07:00:50.903  6614  6614 D AndroidRuntime: Shutting down VM
+01-02 07:00:53.801  6632  6632 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 07:00:53.805  6632  6632 I AndroidRuntime: Using default boot image
+01-02 07:00:53.805  6632  6632 I AndroidRuntime: Leaving lock profiling enabled
+01-02 07:00:53.884  6632  6632 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-02 07:00:54.900  6632  6632 D AndroidRuntime: Shutting down VM
+01-02 07:01:04.919  6477  6545 I DCUpd   : Instalando sola la versión 20
+01-02 07:01:05.269  6697  6697 I DCUpd   : Instalación: 0 INSTALL_SUCCEEDED: Session installed

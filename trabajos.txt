@@ -1,0 +1,8 @@
+  JOB #u0a194/7001: a4d79b6 mx.dentalcrm.app/.UpdateJob
+      PERIODIC: interval=+6h0m0s0ms flex=+6h0m0s0ms
+  JOB #u0a194/7002: b2eff92 mx.dentalcrm.app/.UpdateJob
+      Minimum latency: +20m0s0ms
+  0-ComponentInfo{com.google.android.dialer/com.android.dialer.shortcuts.PeriodicJobService}: com.google.android.dialer
+  0-ComponentInfo{com.google.android.apps.messaging/com.google.android.ims.metrics.PeriodicMetricsJobService}: com.google.android.apps.messaging:rcs
+  0-ComponentInfo{com.google.android.as/com.google.android.apps.miphone.aiai.common.superpacks.impl.PeriodicCleanupService}: com.google.android.as
+        PERIODIC: interval=+6h0m0s0ms flex=+6h0m0s0ms

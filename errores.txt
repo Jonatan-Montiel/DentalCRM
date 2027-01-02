@@ -1,0 +1,24 @@
+01-02 06:59:48.024   520   549 I ActivityManager: Start proc 5652:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {mx.dentalcrm.app/org.chromium.content.app.SandboxedProcessService0:0}
+01-02 06:59:48.078  5606  5657 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/mx.dentalcrm.app/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+01-02 06:59:48.078  5606  5657 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+01-02 06:59:48.078  5606  5658 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/mx.dentalcrm.app/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+01-02 06:59:48.078  5606  5658 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+01-02 06:59:48.135  5652  5652 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+01-02 06:59:48.240   520   549 I ActivityManager: Start proc 5702:com.google.android.webview:webview_apk/u0a135 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+01-02 06:59:48.561  5606  5606 I DentalCRM: Cargando desde https://dentalcrm-5ud.pages.dev/
+01-02 06:59:48.589  5702  5743 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:48)
+01-02 06:59:48.615  5606  5690 I DCUpd   : remota=20 instalada=21
+01-02 06:59:48.995  5652  5775 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 06:59:48.995  5652  5775 E chromium: [ERROR:tile_manager.cc(835)] WARNING: tile memory limits exceeded, some content may not draw
+01-02 07:00:03.848  5814  5814 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 07:00:03.859  5814  5814 I AndroidRuntime: Using default boot image
+01-02 07:00:03.859  5814  5814 I AndroidRuntime: Leaving lock profiling enabled
+01-02 07:00:03.956  5814  5814 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+01-02 07:00:03.999  5814  5814 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-02 07:00:05.052  5814  5814 D AndroidRuntime: Shutting down VM
+01-02 07:00:12.088  5844  5844 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 07:00:12.091  5844  5844 I AndroidRuntime: Using default boot image
+01-02 07:00:12.091  5844  5844 I AndroidRuntime: Leaving lock profiling enabled
+01-02 07:00:12.144  5844  5844 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+01-02 07:00:12.167  5844  5844 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-02 07:00:13.185  5844  5844 D AndroidRuntime: Shutting down VM

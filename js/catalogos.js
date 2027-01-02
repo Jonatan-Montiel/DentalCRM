@@ -27,6 +27,13 @@ export const ORIGENES = ['Facebook', 'Instagram', 'WhatsApp', 'Google', 'TikTok'
 export const METODOS_PAGO = ['Efectivo', 'Tarjeta de débito', 'Tarjeta de crédito', 'Transferencia', 'Aseguradora', 'Otro'];
 export const ROLES = [{ v: 'admin', t: 'Administrador' }, { v: 'doctor', t: 'Doctor' }, { v: 'recepcion', t: 'Recepción' }];
 
+// Cómo se leen en la bitácora los nombres internos de la base
+export const OBJETOS = {
+  pacientes: 'Paciente', antecedentes_medicos: 'Antecedentes', citas: 'Cita', tratamientos: 'Tratamiento', pagos: 'Pago', notas_clinicas: 'Nota clínica',
+  odontogramas: 'Odontograma', prospectos: 'Prospecto', doctores: 'Doctor', sillones: 'Sillón', procedimientos: 'Procedimiento', usuarios: 'Usuario', config: 'Configuración', exportacion: 'Archivo'
+};
+export const ACCIONES = { crear: 'Creado', actualizar: 'Actualizado', eliminar: 'Eliminado', exportar: 'Exportado' };
+
 // Odontograma (numeración FDI)
 export const DIENTES_ADULTO = {
   sup: [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28],

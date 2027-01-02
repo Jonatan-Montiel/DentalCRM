@@ -2,6 +2,7 @@
 // V (vestibular), L (lingual/palatino), M (mesial), D (distal), O (oclusal/incisal).
 import { db } from '../db.js';
 import { esc, toast, modal, mensajeError, $ } from '../ui.js';
+import { icono } from '../iconos.js';
 import { DIENTES_ADULTO, DIENTES_INFANTIL, CONDICIONES_CARA, CONDICIONES_DIENTE } from '../catalogos.js';
 
 // Marcas sin guardar por paciente: sobreviven a cambiar de pestaña, de pantalla o a la actualización automática
@@ -62,14 +63,15 @@ export async function renderOdontograma(el, pacienteId, soloLectura = false) {
     const resumen = Object.entries(datos.dientes).filter(([, d]) => d.estado || d.nota || Object.values(d.caras || {}).some(Boolean))
       .sort(([a], [b]) => a - b)
       .map(([n, d]) => `<b>${esc(n)}</b>: ${[CONDICIONES_DIENTE.find(c => c.v === d.estado)?.t, ...Object.entries(d.caras || {}).map(([c, v]) => `${CONDICIONES_CARA.find(x => x.v === v)?.t} ${esc(c)}`)].filter(Boolean).join(', ')}${d.nota ? ` — ${esc(d.nota)}` : ''}`);
+    const corrido = $('.odonto', el)?.scrollLeft || 0; // al marcar una pieza, el dibujo se queda donde estaba
     el.innerHTML = `
       <div class="cabecera" style="margin-bottom:10px"><h2>Odontograma</h2>
-        <div class="acciones"><select id="tipo" style="width:auto"><option value="adulto" ${datos.tipo === 'adulto' ? 'selected' : ''}>Permanente (adulto)</option><option value="infantil" ${datos.tipo === 'infantil' ? 'selected' : ''}>Temporal (infantil)</option></select>
+        <div class="acciones"><select id="tipo" aria-label="Tipo de dentadura" style="width:auto"><option value="adulto" ${datos.tipo === 'adulto' ? 'selected' : ''}>Permanente (adulto)</option><option value="infantil" ${datos.tipo === 'infantil' ? 'selected' : ''}>Temporal (infantil)</option></select>
         ${soloLectura ? '' : `<button class="btn primario" id="guardar" ${pendiente ? '' : 'disabled'}>Guardar${pendiente ? ' *' : ''}</button>`}</div></div>
       ${soloLectura ? '' : `<div class="odonto-herr">
-        ${CONDICIONES_CARA.map(c => `<button data-t="cara" data-v="${c.v}" class="${herramienta.v === c.v ? 'activo' : ''}"><i style="background:${c.color}"></i>${c.t}</button>`).join('')}
-        ${CONDICIONES_DIENTE.map(c => `<button data-t="diente" data-v="${c.v}" class="${herramienta.v === c.v ? 'activo' : ''}"><b style="color:${c.color}">${c.simbolo || '○'}</b>${c.t}</button>`).join('')}
-        <button data-t="nota" data-v="nota" class="${herramienta.v === 'nota' ? 'activo' : ''}">📝 Nota</button>
+        ${CONDICIONES_CARA.map(c => `<button data-t="cara" data-v="${c.v}" class="${herramienta.v === c.v ? 'activo' : ''}" aria-pressed="${herramienta.v === c.v}"><i style="background:${c.color}"></i>${c.t}</button>`).join('')}
+        ${CONDICIONES_DIENTE.map(c => `<button data-t="diente" data-v="${c.v}" class="${herramienta.v === c.v ? 'activo' : ''}" aria-pressed="${herramienta.v === c.v}"><b style="color:${c.color}">${c.simbolo || '○'}</b>${c.t}</button>`).join('')}
+        <button data-t="nota" data-v="nota" class="${herramienta.v === 'nota' ? 'activo' : ''}" aria-pressed="${herramienta.v === 'nota'}">${icono('nota')}Nota</button>
       </div>
       <p class="sutil" style="margin:-4px 0 12px;font-size:12px">Elige una condición y toca la cara del diente (o el diente completo para ausente, corona, etc.).</p>`}
       <p class="desliza solo-movil">Desliza a los lados para ver todas las piezas</p>
@@ -77,6 +79,7 @@ export async function renderOdontograma(el, pacienteId, soloLectura = false) {
       <h3 style="margin:18px 0 6px">Hallazgos</h3>
       ${resumen.length ? `<ul style="margin:0;padding-left:18px;line-height:1.8">${resumen.map(r => `<li>${r}</li>`).join('')}</ul>` : '<p class="sutil">Sin hallazgos registrados.</p>'}`;
 
+    $('.odonto', el).scrollLeft = corrido;
     $('#tipo', el).onchange = (e) => { datos.tipo = e.target.value; pendiente = true; pintar(); };
     if (soloLectura) return;
     el.querySelectorAll('.odonto-herr button').forEach(b => b.onclick = () => { herramienta = { tipo: b.dataset.t, v: b.dataset.v }; pintar(); });

@@ -1,5 +1,5 @@
 // Service worker: permite instalar la app y abrirla sin conexión (los datos de la clínica sí necesitan internet).
-const VERSION = 'dentalcrm-v11';
+const VERSION = 'dentalcrm-v12';
 const ARCHIVOS = [
   './', 'manifest.webmanifest', 'css/app.css',
   'js/mudanza.js', 'js/app.js', 'js/db.js', 'js/reglas.js', 'js/ui.js', 'js/catalogos.js', 'js/seed.js', 'js/nativo.js', 'js/iconos.js', 'js/cifrado.js', 'js/inactividad.js', 'js/vendor/supabase.js',

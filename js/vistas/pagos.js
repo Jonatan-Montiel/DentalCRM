@@ -3,6 +3,7 @@ import { esc, dinero, fecha, isoDia, nombreCompleto, chip, vacio, toast, mensaje
 import { METODOS_PAGO } from '../catalogos.js';
 import { catalogos, editarPago } from './comun.js';
 import { vigentes } from '../reglas.js';
+import { icono } from '../iconos.js';
 import { descargar } from '../nativo.js';
 
 let filtro = { desde: isoDia(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), hasta: isoDia(), metodo: '' };
@@ -19,16 +20,16 @@ export async function render(el) {
 
   el.innerHTML = `
     <div class="cabecera"><div><h1>Pagos</h1><small>Cobranza y abonos</small></div>
-      <div class="acciones"><button class="btn" id="csv">⬇ CSV</button><button class="btn primario" id="nuevo">+ Pago</button></div></div>
+      <div class="acciones"><button class="btn" id="csv">${icono('bajar')} CSV</button><button class="btn primario" id="nuevo">+ Pago</button></div></div>
     <div class="tarjeta" style="margin-bottom:16px"><div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-      <div class="campo"><label>Desde</label><input type="date" id="desde" value="${filtro.desde}"></div>
-      <div class="campo"><label>Hasta</label><input type="date" id="hasta" value="${filtro.hasta}"></div>
-      <div class="campo"><label>Método</label><select id="metodo"><option value="">Todos</option>${METODOS_PAGO.map(m => `<option ${m === filtro.metodo ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+      <div class="campo"><label for="desde">Desde</label><input type="date" id="desde" value="${filtro.desde}"></div>
+      <div class="campo"><label for="hasta">Hasta</label><input type="date" id="hasta" value="${filtro.hasta}"></div>
+      <div class="campo"><label for="metodo">Método</label><select id="metodo"><option value="">Todos</option>${METODOS_PAGO.map(m => `<option ${m === filtro.metodo ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
     </div></div>
     <div class="grid-kpi"><div class="kpi"><small>Total del periodo</small><b>${dinero(total)}</b><span>${cuentan.length} pagos</span></div>
       ${Object.entries(porMetodo).map(([m, v]) => `<div class="kpi"><small>${esc(m)}</small><b>${dinero(v)}</b></div>`).join('')}</div>
     <div class="tarjeta">${lista.length ? `<div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>Paciente</th><th class="ocultar-movil">Concepto</th><th class="ocultar-movil">Método</th><th class="num">Monto</th></tr></thead><tbody>
-      ${lista.map(p => `<tr class="clic" tabindex="0" data-tecla data-id="${esc(p.id)}"><td>${fecha(p.fecha + 'T12:00')}</td><td>${esc(nombreCompleto(cat.P[p.paciente_id]))}</td><td class="ocultar-movil">${esc(T[p.tratamiento_id]?.titulo || p.notas || '—')}${p.facturado ? ' ' + chip('CFDI', 'azul') : ''}${p.cancelado ? ' ' + chip('Cancelado', 'rojo') : ''}</td><td class="ocultar-movil">${esc(p.metodo)}</td><td class="num"><b${p.cancelado ? ' style="text-decoration:line-through"' : ''}>${dinero(p.monto)}</b></td></tr>`).join('')}
+      ${lista.map(p => `<tr class="clic" tabindex="0" data-tecla data-id="${esc(p.id)}"><td class="junto">${fecha(p.fecha + 'T12:00')}</td><td>${esc(nombreCompleto(cat.P[p.paciente_id]))}<small class="bajo-movil">${esc(T[p.tratamiento_id]?.titulo || p.notas || '—')} · ${esc(p.metodo)}${p.cancelado ? ' ' + chip('Cancelado', 'rojo') : ''}</small></td><td class="ocultar-movil">${esc(T[p.tratamiento_id]?.titulo || p.notas || '—')}${p.facturado ? ' ' + chip('CFDI', 'azul') : ''}${p.cancelado ? ' ' + chip('Cancelado', 'rojo') : ''}</td><td class="ocultar-movil">${esc(p.metodo)}</td><td class="num"><b${p.cancelado ? ' style="text-decoration:line-through"' : ''}>${dinero(p.monto)}</b></td></tr>`).join('')}
       </tbody></table></div>` : vacio('Sin pagos en este periodo')}</div>`;
 
   const recargar = () => render(el);

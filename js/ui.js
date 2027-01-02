@@ -1,5 +1,6 @@
 // Utilerías de interfaz: escape, formatos, modales, toasts y formularios.
 import { db } from './db.js';
+import { icono } from './iconos.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, el = document) => el.querySelector(sel);
@@ -12,6 +13,8 @@ const aFecha = (d) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? d + 'T12:00' : d)
 export const fecha = (d) => d ? aFecha(d).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 export const fechaHora = (d) => d ? new Date(d).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 export const hora = (d) => d ? new Date(d).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : '';
+// En tablas: el renglón solo se puede partir entre la fecha y la hora
+export const fechaHoraHtml = (d) => fechaHora(d).split(', ').map(x => `<span class="junto">${esc(x)}</span>`).join(', ');
 export const isoDia = (d = new Date()) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
 export const localInput = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
 export const edad = (fn) => { if (!fn) return ''; const d = aFecha(fn), h = new Date(); let a = h.getFullYear() - d.getFullYear(); if (h < new Date(h.getFullYear(), d.getMonth(), d.getDate())) a--; return a; };
@@ -45,12 +48,15 @@ export function modal({ titulo, cuerpo, acciones = [], ancho = '', alCerrar }) {
   cerrarModal();
   focoPrevio = previo; descartar = alCerrar;
   document.getElementById('app').inert = true; // el teclado y los lectores de pantalla se quedan en la ventana
+  // Las dos últimas acciones cierran la ventana (Cancelar y Guardar); las demás van aparte, a la izquierda
+  const botones = acciones.map((a, i) => `<button class="btn ${a.clase || ''}" data-acc="${i}"${a.soloIcono ? ` aria-label="${esc(a.texto)}" title="${esc(a.texto)}"` : ''}>${a.icono ? icono(a.icono) : ''}${a.soloIcono ? '' : esc(a.texto)}</button>`);
+  const otras = Math.max(0, botones.length - 2);
   const fondo = document.createElement('div');
   fondo.className = 'modal-fondo'; fondo.id = 'modal';
   fondo.innerHTML = `<div class="modal ${ancho}" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
-    <div class="modal-cab"><h3 id="modal-titulo">${esc(titulo)}</h3><button class="btn-icono" data-cerrar aria-label="Cerrar">✕</button></div>
+    <div class="modal-cab"><h3 id="modal-titulo">${esc(titulo)}</h3><button class="btn-icono" data-cerrar aria-label="Cerrar">${icono('cerrar')}</button></div>
     <div class="modal-cuerpo">${cuerpo}</div>
-    <div class="modal-pie">${acciones.map((a, i) => `<button class="btn ${a.clase || ''}" data-acc="${i}">${esc(a.texto)}</button>`).join('')}</div>
+    <div class="modal-pie">${otras ? `<div class="pie-otras">${botones.slice(0, otras).join('')}</div>` : ''}${botones.length ? `<div class="pie-cierre">${botones.slice(otras).join('')}</div>` : ''}</div>
   </div>`;
   document.body.appendChild(fondo);
   fondo.addEventListener('click', async (e) => {
@@ -130,6 +136,7 @@ export function leerForm(raiz, campos) {
     let v = c.tipo === 'checkbox' ? el.checked : el.value;
     if (c.tipo === 'number') v = v === '' ? null : Number(v);
     if (c.tipo === 'datetime') v = v ? new Date(v).toISOString() : null;
+    if (c.requerido && (v === '' || v === null)) el.focus(); // lleva al campo que falta
     if (c.requerido && (v === '' || v === null)) throw new Error(`El campo "${c.etiqueta}" es obligatorio`);
     out[c.clave] = v;
   }

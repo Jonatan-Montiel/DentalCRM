@@ -1,8 +1,8 @@
 import { db, usarModoDemo, usarClinica } from '../db.js';
 import { salir } from '../app.js';
 import { cifrar, descifrar, estaCifrado } from '../cifrado.js';
-import { mensajeError, esc, dinero, modal, formHtml, leerForm, toast, confirmar, fechaHora, chip, vacio, $ } from '../ui.js';
-import { ROLES, etiqueta } from '../catalogos.js';
+import { mensajeError, esc, dinero, modal, formHtml, leerForm, toast, confirmar, fechaHora, fechaHoraHtml, chip, vacio, $ } from '../ui.js';
+import { ROLES, OBJETOS, ACCIONES, etiqueta } from '../catalogos.js';
 import { descargar } from '../nativo.js';
 import { icono } from '../iconos.js';
 
@@ -19,7 +19,7 @@ const CATALOGOS = {
   doctores: {
     titulo: 'Doctores', limite: 5,
     campos: [{ clave: 'nombre', etiqueta: 'Nombre', requerido: true, ancho: 'completo' }, { clave: 'especialidad', etiqueta: 'Especialidad' }, { clave: 'telefono', etiqueta: 'Teléfono', tipo: 'tel' }, { clave: 'cedula', etiqueta: 'Cédula profesional' }, { clave: 'color', etiqueta: 'Color en agenda', tipo: 'color', defecto: '#0d7377' }, { clave: 'activo', etiqueta: 'Activo', tipo: 'checkbox', defecto: true }],
-    cols: (r) => [`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(r.color)}"></i> <b>${esc(r.nombre)}</b>`, esc(r.especialidad || ''), r.activo === false ? chip('Inactivo', 'rojo') : chip('Activo', 'verde')],
+    cols: (r) => [`<i class="punto" style="background:${esc(r.color)}"></i><b>${esc(r.nombre)}</b>`, esc(r.especialidad || ''), r.activo === false ? chip('Inactivo', 'rojo') : chip('Activo', 'verde')],
     enc: ['Nombre', 'Especialidad', 'Estado']
   },
   sillones: {
@@ -30,7 +30,7 @@ const CATALOGOS = {
   procedimientos: {
     titulo: 'Catálogo de procedimientos',
     campos: [{ clave: 'clave', etiqueta: 'Clave' }, { clave: 'nombre', etiqueta: 'Nombre', requerido: true }, { clave: 'precio', etiqueta: 'Precio (MXN)', tipo: 'number', requerido: true }, { clave: 'duracion_min', etiqueta: 'Duración (min)', tipo: 'number' }, { clave: 'categoria', etiqueta: 'Categoría' }, { clave: 'clave_sat', etiqueta: 'Clave SAT (CFDI)', placeholder: '85121800' }],
-    cols: (r) => [esc(r.clave || ''), `<b>${esc(r.nombre)}</b>`, esc(r.categoria || ''), `<span class="num">${dinero(r.precio)}</span>`], enc: ['Clave', 'Nombre', 'Categoría', 'Precio']
+    cols: (r) => [esc(r.clave || ''), `<b>${esc(r.nombre)}</b>${r.categoria ? `<small class="bajo-movil">${esc(r.categoria)}</small>` : ''}`, esc(r.categoria || ''), dinero(r.precio)], clases: ['', '', 'ocultar-movil', 'num'], enc: ['Clave', 'Nombre', 'Categoría', 'Precio']
   },
   usuarios: {
     titulo: 'Usuarios',
@@ -56,7 +56,7 @@ async function catalogo(c, ent, recargar) {
   const regs = await db.list(ent);
   if (ent === 'usuarios') def.campos.find(f => f.clave === 'doctor_id').opciones = (await db.list('doctores')).map(d => ({ v: d.id, t: d.nombre }));
   c.innerHTML = `<div class="tarjeta"><div class="cabecera"><h2>${def.titulo}${def.limite ? ` <small>(${regs.length}/${def.limite})</small>` : ''}</h2><button class="btn primario" id="nuevo" ${def.limite && regs.length >= def.limite ? 'disabled title="Límite del plan alcanzado"' : ''}>+ Agregar</button></div>
-    ${regs.length ? `<div class="tabla-wrap"><table><thead><tr>${def.enc.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${regs.map(r => `<tr class="clic" tabindex="0" data-tecla data-id="${esc(r.id)}">${def.cols(r).map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : vacio('Sin registros')}</div>`;
+    ${regs.length ? `<div class="tabla-wrap"><table><thead><tr>${def.enc.map((h, i) => `<th class="${def.clases?.[i] || ''}">${h}</th>`).join('')}</tr></thead><tbody>${regs.map(r => `<tr class="clic" tabindex="0" data-tecla data-id="${esc(r.id)}">${def.cols(r).map((v, i) => `<td class="${def.clases?.[i] || ''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : vacio('Sin registros')}</div>`;
   // En modo Supabase, Usuarios también maneja la cuenta de acceso (correo y contraseña) en vez del PIN
   const conCuenta = ent === 'usuarios' && db.modo === 'supabase';
   const camposDe = (r) => !conCuenta ? def.campos : [
@@ -65,7 +65,7 @@ async function catalogo(c, ent, recargar) {
   ];
   const editar = (r) => modal({
     titulo: r ? `Editar` : `Agregar`, cuerpo: formHtml(camposDe(r), r || {}),
-    acciones: [...(r ? [{ texto: '🗑', clase: 'chico', onClick: async () => { if (await confirmar('¿Eliminar registro?')) { await db.remove(ent, r.id); recargar(); } } }] : []),
+    acciones: [...(r ? [{ texto: 'Eliminar', icono: 'borrar', soloIcono: true, onClick: async () => { if (await confirmar('¿Eliminar registro?')) { await db.remove(ent, r.id); recargar(); } } }] : []),
       ...(conCuenta && r?.email ? [{ texto: 'Cambiar contraseña', onClick: () => { cambiarContrasena(r); return true; } }] : []),
       ...(conCuenta && r?.cuenta_id && r.rol !== 'recepcion' && r.id !== db.usuario.id ? [{ texto: 'Quitar segundo paso', onClick: async () => {
         if (!(await confirmar(`Úsalo si ${r.nombre} perdió su teléfono. La próxima vez que entre configurará uno nuevo.`))) return;
@@ -159,16 +159,16 @@ async function datos(c) {
       <p class="sutil">Modo actual: <b>${local ? 'Demo (datos en este navegador)' : 'Base de la clínica'}</b>.${local ? ' No guardes aquí datos reales de pacientes.' : ''}</p>
       <div style="display:flex;justify-content:flex-end"><button class="btn" id="modo">${local ? 'Ir a la base de la clínica' : 'Ir al modo demo'}</button></div></div>
     <div class="tarjeta"><h2>Respaldo</h2><p class="sutil">Descarga todos los datos en un archivo cifrado con una contraseña que tú eliges. Guárdalo fuera de esta computadora. Sin esa contraseña nadie puede abrirlo, tampoco tú.${local ? '' : ` Último respaldo: <b>${ultimo ? esc(fechaHora(ultimo)) : 'ninguno'}</b>.`}</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primario" id="exp">⬇ Hacer respaldo</button>
-    <label class="btn">⬆ Restaurar respaldo<input type="file" id="imp" accept=".json" hidden></label>${local ? '<button class="btn peligro" id="reset">Reiniciar demo</button>' : ''}</div></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primario" id="exp">${icono('bajar')} Hacer respaldo</button>
+    <label class="btn">${icono('subir')} Restaurar respaldo<input type="file" id="imp" accept=".json" hidden></label>${local ? '<button class="btn peligro" id="reset">Reiniciar demo</button>' : ''}</div></div>`;
   $('#modo', c).onclick = async () => {
     if (local) { usarClinica(); return location.reload(); }
     usarModoDemo(); salir();
   };
-  $('#exp', c).onclick = async (e) => {
+  $('#exp', c).onclick = async () => {
     const contrasena = await pedirContrasena({ titulo: 'Hacer respaldo', texto: 'Anótala en un lugar seguro: la vas a necesitar para restaurar.', repetir: true, boton: 'Descargar' });
     if (!contrasena) return;
-    const boton = e.target; boton.disabled = true;
+    const boton = $('#exp', c); boton.disabled = true;
     try {
       await db.registrarExportacion('Respaldo completo');
       const archivo = await cifrar(await db.exportAll(), contrasena);
@@ -206,6 +206,6 @@ async function datos(c) {
 async function bitacora(c) {
   const regs = await db.ultimos('bitacora', 200);
   c.innerHTML = `<div class="tarjeta"><h2>Bitácora (últimos 200)</h2>${regs.length ? `<div class="tabla-wrap"><table><thead><tr><th>Fecha</th><th>Usuario</th><th>Objeto</th><th>Acción</th><th>Detalle</th></tr></thead><tbody>
-    ${regs.map(r => `<tr><td>${fechaHora(r.creado)}</td><td>${esc(r.usuario)}</td><td>${esc(r.entidad)}</td><td>${esc(r.accion)}</td><td><small>${esc(r.accion === 'actualizar' ? Object.keys(r.cambios || {}).join(', ') : (r.cambios?.nombre || r.cambios?.titulo || r.cambios?.motivo || ''))}</small></td></tr>`).join('')}
+    ${regs.map(r => `<tr><td>${fechaHoraHtml(r.creado)}</td><td>${esc(r.usuario)}</td><td>${esc(OBJETOS[r.entidad] || r.entidad)}</td><td>${esc(ACCIONES[r.accion] || r.accion)}</td><td><small>${esc(r.accion === 'actualizar' ? Object.keys(r.cambios || {}).join(', ') : (r.cambios?.nombre || r.cambios?.titulo || r.cambios?.motivo || ''))}</small></td></tr>`).join('')}
     </tbody></table></div>` : vacio('Sin movimientos')}</div>`;
 }

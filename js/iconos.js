@@ -18,6 +18,13 @@ const TRAZOS = {
   salir: '<path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9"/>',
   mensaje: '<path d="M4 20l1.3-4A8 8 0 1 1 8.5 19z"/>',
   sigue: '<path d="M9 6l6 6-6 6"/>',
-  regresa: '<path d="M15 6l-6 6 6 6"/>'
+  regresa: '<path d="M15 6l-6 6 6 6"/>',
+  cerrar: '<path d="M6 6l12 12M18 6L6 18"/>',
+  borrar: '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M10 11v5M14 11v5"/>',
+  imprimir: '<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/>',
+  bajar: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/>',
+  subir: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 20h14"/>',
+  nota: '<path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/>',
+  alerta: '<path d="M12 4L3 19h18zM12 10v4M12 16.5v.01"/>'
 };
 export const icono = (nombre) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${TRAZOS[nombre] || ''}</svg>`;

@@ -26,7 +26,7 @@ export async function render(el) {
       const hechos = t.items.filter(i => i.estado === 'realizado').length;
       const pct = Math.round(100 * (pagado[t.id] || 0) / (t.total || 1));
       return `<b>${esc(t.titulo)}</b><small>${esc(nombreCompleto(cat.P[t.paciente_id]))} · ${esc(cat.D[t.doctor_id]?.nombre || '')}</small>
-        <div style="display:flex;justify-content:space-between;margin-top:8px"><b>${dinero(t.total)}</b><small>${hechos}/${t.items.length} proc.</small></div>
+        <div style="display:flex;justify-content:space-between;gap:8px;margin-top:8px"><b>${dinero(t.total)}</b><small>${hechos}/${t.items.length} proc.</small></div>
         <div class="barra" style="margin-top:6px" title="Pagado ${pct}%"><div style="width:${Math.min(pct, 100)}%"></div></div><small>Pagado ${dinero(pagado[t.id] || 0)}</small>`;
     },
     alMover: async (t, etapa) => { await db.update('tratamientos', t.id, { etapa }); recargar(); },

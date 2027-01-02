@@ -1,6 +1,7 @@
 import { db } from '../db.js';
 import { esc, isoDia, hora, nombreCompleto, textoSobre, $ } from '../ui.js';
 import { catalogos, editarCita } from './comun.js';
+import { icono } from '../iconos.js';
 
 let estado = { dia: isoDia(), por: 'doctor' };
 
@@ -17,7 +18,7 @@ export async function render(el) {
   el.innerHTML = `
     <div class="cabecera"><div><h1>Agenda</h1><small>${diaTxt.charAt(0).toUpperCase() + diaTxt.slice(1)} · ${citas.filter(c => !['cancelada'].includes(c.estado)).length} citas</small></div>
       <div class="acciones">
-        <div class="agenda-nav"><button class="btn" id="ant" aria-label="Día anterior">‹</button><button class="btn" id="hoy">Hoy</button><button class="btn" id="sig" aria-label="Día siguiente">›</button>
+        <div class="agenda-nav"><button class="btn" id="ant" aria-label="Día anterior">${icono('regresa')}</button><button class="btn" id="hoy">Hoy</button><button class="btn" id="sig" aria-label="Día siguiente">${icono('sigue')}</button>
         <input type="date" id="dia" aria-label="Día" value="${estado.dia}"></div>
         <select id="por" aria-label="Ver por"><option value="doctor" ${estado.por === 'doctor' ? 'selected' : ''}>Por doctor</option><option value="sillon" ${estado.por === 'sillon' ? 'selected' : ''}>Por sillón</option></select>
         <button class="btn primario" id="nueva">+ Cita</button>
@@ -34,8 +35,10 @@ export async function render(el) {
           const h = Math.max(((fin - ini) / 60000) / 30 * ALTO - 2, 18);
           const color = cat.D[c.doctor_id]?.color || '#0d7377';
           const otro = estado.por === 'doctor' ? cat.S[c.sillon_id]?.nombre : cat.D[c.doctor_id]?.nombre;
-          return `<div class="cita ${esc(c.estado)}" role="button" tabindex="0" data-tecla data-id="${esc(c.id)}" style="color:${textoSobre(color)};top:${top}px;height:${h}px;left:3px;right:3px;background:${esc(color)}">
-            <b>${esc(nombreCompleto(cat.P[c.paciente_id]))}</b>${hora(c.inicio)}–${hora(c.fin)} · ${esc(c.motivo || '')}<br><small style="color:inherit">${esc(otro || '')}${c.estado === 'confirmada' ? ' · ✓' : ''}</small></div>`;
+          // En una cita corta solo caben dos renglones: nombre, y hora de inicio con el motivo
+          const corta = h < 50;
+          return `<div class="cita ${esc(c.estado)} ${corta ? 'corta' : ''}" role="button" tabindex="0" data-tecla data-id="${esc(c.id)}" title="${esc([nombreCompleto(cat.P[c.paciente_id]), `${hora(c.inicio)}–${hora(c.fin)}`, c.motivo, otro].filter(Boolean).join(' · '))}" style="color:${textoSobre(color)};top:${top}px;height:${h}px;left:3px;right:3px;background:${esc(color)}">
+            <b>${esc(nombreCompleto(cat.P[c.paciente_id]))}</b><span>${hora(c.inicio)}${corta ? (c.estado === 'confirmada' ? ' ✓' : '') : `–${hora(c.fin)}`}${c.motivo ? ` · ${esc(c.motivo)}` : ''}</span>${corta ? '' : `<small>${esc([otro, c.estado === 'confirmada' ? '✓' : ''].filter(Boolean).join(' · '))}</small>`}</div>`;
         }).join('')}
       </div>`).join('')}
     </div>` : `<div class="tarjeta vacio">Registra ${estado.por === 'doctor' ? 'doctores' : 'sillones'} en Configuración.</div>`}`;

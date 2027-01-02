@@ -67,7 +67,7 @@ async function login() {
       <p class="sutil">Modo demo · los datos se guardan en este navegador</p>
       <form id="flogin" class="form-grid">
         <div class="campo completo"><label for="lu">Usuario</label><select id="lu" name="u">${usuarios.map(u => `<option value="${esc(u.id)}">${esc(u.nombre)} · ${esc(etiqueta(ROLES, u.rol))}</option>`).join('')}</select></div>
-        <div class="campo completo"><label for="lpin">PIN</label><input id="lpin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Demo: 1234 admin · 0000 recepción · 1111 doctor"></div>
+        <div class="campo completo"><label for="lpin">PIN</label><input id="lpin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-describedby="ayudapin"><small id="ayudapin">1234 administrador · 0000 recepción · 1111 doctor</small></div>
         <button class="btn primario completo">Entrar</button>
       </form><button class="btn completo" id="irclinica" style="margin-top:8px">Usar la base de la clínica</button>
       <div id="apk" class="form-grid" style="margin-top:12px"></div></div></div>`;

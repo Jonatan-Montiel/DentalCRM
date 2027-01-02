@@ -3,6 +3,7 @@ import { db } from '../db.js';
 import { modal, formHtml, leerForm, toast, puede, esc, dinero, nombreCompleto, fecha, hora, isoDia, confirmar, $ } from '../ui.js';
 import { descargar, imprimirHtml, abrirExterno } from '../nativo.js';
 import { vigentes } from '../reglas.js';
+import { icono } from '../iconos.js';
 import { ETAPAS_PROSPECTO, ETAPAS_TRATAMIENTO, ESTADOS_CITA, ORIGENES, METODOS_PAGO } from '../catalogos.js';
 
 export async function catalogos() {
@@ -125,13 +126,13 @@ export async function editarCita(cita = null, defaults = {}, prospecto = null) {
   const acciones = [{ texto: 'Cancelar', onClick: () => null }];
   if (cita) {
     acciones.unshift({
-      texto: '🗑', clase: 'chico', onClick: async () => {
+      texto: 'Eliminar', icono: 'borrar', soloIcono: true, onClick: async () => {
         if (!(await confirmar('¿Eliminar esta cita?'))) return resolver(null);
         await db.remove('citas', cita.id); toast('Cita eliminada'); resolver(true);
       }
     });
     acciones.splice(1, 0, { texto: 'Recordatorio', clase: 'verde', onClick: async () => { await enviarRecordatorio(cita, cat); return false; } });
-    acciones.splice(2, 0, { texto: '📅 .ics', onClick: () => { descargarIcs(cita, cat); return false; } });
+    acciones.splice(2, 0, { texto: 'Calendario', icono: 'agenda', onClick: () => { descargarIcs(cita, cat); return false; } });
   }
   return new Promise(res => {
     resolver = res;
@@ -194,7 +195,7 @@ export async function editarProspecto(pr = null) {
   return new Promise(res => modal({
     titulo: pr ? 'Prospecto' : 'Nuevo prospecto', alCerrar: () => res(null), cuerpo: formHtml(campos, pr || {}),
     acciones: [
-      ...(pr ? [{ texto: '🗑', clase: 'chico', onClick: async () => { if (await confirmar('¿Eliminar prospecto?')) { await db.remove('prospectos', pr.id); res(true); } } }] : []),
+      ...(pr ? [{ texto: 'Eliminar', icono: 'borrar', soloIcono: true, onClick: async () => { if (await confirmar('¿Eliminar prospecto?')) { await db.remove('prospectos', pr.id); res(true); } } }] : []),
       { texto: 'Cancelar', onClick: () => res(null) },
       {
         texto: 'Guardar', clase: 'primario', onClick: async (m) => {
@@ -293,7 +294,7 @@ export async function editarTratamiento(t = null, defaults = {}) {
       <td data-et="Cantidad"><input aria-label="Cantidad" data-i="${i}" data-k="cantidad" type="number" min="1" value="${esc(it.cantidad)}"></td>
       <td data-et="Precio"><input aria-label="Precio" data-i="${i}" data-k="precio" type="number" step="any" value="${esc(it.precio)}"></td>
       <td data-et="Estado"><select aria-label="Estado" data-i="${i}" data-k="estado"><option value="pendiente" ${it.estado === 'pendiente' ? 'selected' : ''}>Pendiente</option><option value="realizado" ${it.estado === 'realizado' ? 'selected' : ''}>Realizado</option></select></td>
-      <td><button class="btn-icono" data-quitar="${i}" aria-label="Quitar procedimiento">✕</button></td></tr>`).join('');
+      <td><button class="btn-icono" data-quitar="${i}" aria-label="Quitar procedimiento">${icono('cerrar')}</button></td></tr>`).join('');
   const total = () => items.reduce((s, i) => s + Number(i.precio || 0) * Number(i.cantidad || 1), 0);
   const cuerpo = formHtml(campos, v) + `
     <h3 style="margin:18px 0 8px">Procedimientos</h3>
@@ -304,8 +305,8 @@ export async function editarTratamiento(t = null, defaults = {}) {
     const m = modal({
       titulo: t ? 'Plan de tratamiento' : 'Nuevo presupuesto', ancho: 'ancho', cuerpo, alCerrar: () => res(null),
       acciones: [
-        ...(t && (puede('admin') || ['presupuesto', 'rechazado'].includes(t.etapa)) ? [{ texto: '🗑', clase: 'chico', onClick: async () => { if (await confirmar('¿Eliminar tratamiento?')) { await db.remove('tratamientos', t.id); res(true); } } }] : []),
-        ...(t ? [{ texto: '🖨 Imprimir', onClick: () => { imprimirPresupuesto({ ...t, items }, cat); return false; } }] : []),
+        ...(t && (puede('admin') || ['presupuesto', 'rechazado'].includes(t.etapa)) ? [{ texto: 'Eliminar', icono: 'borrar', soloIcono: true, onClick: async () => { if (await confirmar('¿Eliminar tratamiento?')) { await db.remove('tratamientos', t.id); res(true); } } }] : []),
+        ...(t ? [{ texto: 'Imprimir', icono: 'imprimir', onClick: () => { imprimirPresupuesto({ ...t, items }, cat); return false; } }] : []),
         { texto: 'Cancelar', onClick: () => res(null) },
         {
           texto: 'Guardar', clase: 'primario', onClick: async (mm) => {

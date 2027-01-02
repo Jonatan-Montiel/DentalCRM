@@ -1,6 +1,7 @@
 import { db } from '../db.js';
 import { esc, edad, nombreCompleto, fecha, vacio, $ } from '../ui.js';
 import { editarPaciente } from './comun.js';
+import { icono } from '../iconos.js';
 
 let filtro = '';
 
@@ -17,7 +18,7 @@ export async function render(el) {
 
   el.innerHTML = `
     <div class="cabecera"><div><h1>Pacientes</h1><small>${pacientes.length} registrados</small></div>
-      <div class="acciones"><input class="buscador" id="buscar" type="search" placeholder="Buscar por nombre o teléfono…" value="${esc(filtro)}"><button class="btn primario" id="nuevo">+ Paciente</button></div></div>
+      <div class="acciones"><input class="buscador" id="buscar" type="search" aria-label="Buscar paciente" placeholder="Buscar por nombre o teléfono…" value="${esc(filtro)}"><button class="btn primario" id="nuevo">+ Paciente</button></div></div>
     <div class="tarjeta"><div class="tabla-wrap" id="tabla"></div></div>`;
 
   const pintar = () => {
@@ -25,7 +26,7 @@ export async function render(el) {
     const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
     const lista = pacientes.filter(p => !q || norm(nombreCompleto(p)).includes(q) || String(p.telefono || '').includes(q) || norm(p.email).includes(q));
     $('#tabla', el).innerHTML = lista.length ? `<table><thead><tr><th>Paciente</th><th>Edad</th><th class="ocultar-movil">Teléfono</th><th class="ocultar-movil">Última visita</th><th>Próxima cita</th></tr></thead><tbody>
-      ${lista.map(p => `<tr class="clic" tabindex="0" data-tecla data-id="${esc(p.id)}"><td><b>${esc(nombreCompleto(p))}</b>${p.alergias ? ' <span title="Alergias" style="color:var(--rojo)">⚠</span>' : ''}</td><td>${edad(p.fecha_nac)}</td><td class="ocultar-movil">${esc(p.telefono || '')}</td><td class="ocultar-movil">${fecha(ultima[p.id]) || '—'}</td><td>${fecha(proxima[p.id]) || '<span class="sutil">—</span>'}</td></tr>`).join('')}
+      ${lista.map(p => `<tr class="clic" tabindex="0" data-tecla data-id="${esc(p.id)}"><td><b>${esc(nombreCompleto(p))}</b>${p.alergias ? ` <span class="aviso-alergia" role="img" aria-label="Tiene alergias" title="Alergias">${icono('alerta')}</span>` : ''}</td><td>${edad(p.fecha_nac)}</td><td class="ocultar-movil">${esc(p.telefono || '')}</td><td class="ocultar-movil">${fecha(ultima[p.id]) || '—'}</td><td class="junto">${fecha(proxima[p.id]) || '<span class="sutil">—</span>'}</td></tr>`).join('')}
       </tbody></table>` : vacio(filtro ? 'Sin resultados' : 'Aún no hay pacientes');
     el.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => location.hash = `#/paciente/${encodeURIComponent(tr.dataset.id)}`);
   };

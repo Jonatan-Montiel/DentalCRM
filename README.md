@@ -38,11 +38,12 @@ El repo tiene **la página web y la app** (igual que *ale-meses*):
   - Los cambios a la web llegan a la app **sin reinstalar**.
   - Si no hay internet, usa la copia de la web incluida en el APK.
   - Compartir (CSV, respaldo, `.ics`), imprimir presupuestos (impresora o PDF), WhatsApp y el botón *atrás* son nativos.
-  - Avisa cuando hay una versión nueva del APK y se actualiza con un toque.
+  - Se actualiza desde la propia app: descarga el APK, comprueba que sea el publicado y con la misma firma, y pide confirmarlo. La primera vez Android pide el permiso de instalar.
+  - Con ese permiso y Android 12 o posterior, se instala sola cuando la app lleva 20 minutos sin usarse.
   - Los respaldos de Android están desactivados para no copiar datos de salud a la nube de Google.
 
-**Compilación automática** (`.github/workflows/apk.yml`): con cada push a `main`, GitHub compila y firma el APK, lo prueba en un emulador
-y lo publica en **Releases → DentalCRM (Android)** y en `dl/dentalcrm.apk` (con `dl/version.json`). En la pantalla de inicio de la web
+**Compilación automática** (`.github/workflows/apk.yml`): con cada push a `main`, GitHub compila y firma el APK, lo prueba en un emulador (también que se actualice)
+y, solo si pasa, lo publica en **Releases → DentalCRM (Android)** y en `dl/dentalcrm.apk` (con `dl/version.json`). En la pantalla de inicio de la web
 aparece el botón **📱 Descargar app Android**. El resultado de la prueba en emulador queda en la rama `apk-log`.
 
 **Configuración inicial (una sola vez):**
@@ -119,7 +120,7 @@ npx esbuild s.js --bundle --minify --format=esm --target=es2020 --outfile=supaba
 ```
 index.html, manifest.webmanifest, sw.js   app web + PWA
 icons/          íconos de la app
-android/        app nativa Android (Java + WebView): MainActivity, Updater, ShareProvider
+android/        app nativa Android (Java + WebView): MainActivity, Updater, UpdateJob, UpdateReceiver, ShareProvider
 .github/        apk.yml: compila, prueba y publica el APK
 dl/             APK publicado y version.json (lo genera GitHub Actions)
 css/app.css

@@ -74,7 +74,6 @@ public class MainActivity extends Activity {
         crearWebView();
         if (b != null) { wv.restoreState(b); return; }
         elegirHost();
-        Updater.check(this);
     }
 
     void crearWebView() {
@@ -188,7 +187,9 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); if (wv != null) wv.saveState(o); }
-    @Override protected void onResume() { super.onResume(); borrarCompartidos(); Updater.check(this); }
+    @Override protected void onResume() { super.onResume(); borrarCompartidos(); Updater.alVolver(this); }
+    @Override protected void onStop() { super.onStop(); Updater.alSalir(this); }
+    @Override protected void onDestroy() { Updater.alDestruir(this); super.onDestroy(); }
 
     /** Los archivos exportados solo se guardan el rato que otra app tarda en leerlos (Drive, WhatsApp, correo). */
     void borrarCompartidos() {

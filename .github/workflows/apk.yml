@@ -40,10 +40,28 @@ jobs:
           export DC_KEY_PASS="${DC_SIGN%%:*}"; echo "::add-mask::$DC_KEY_PASS"
           printf %s "${DC_SIGN#*:}" | tr -d ' \n\r' | base64 -d > "$DC_KS"
           unset DC_SIGN
-          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
+          # Misma app con versión 1: la prueba comprueba que se actualiza sola a la publicada
+          VC=1 gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
+          cp app/build/outputs/apk/release/app-release.apk ../vieja.apk
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee -a build.log; test ${PIPESTATUS[0]} -eq 0
       - name: Preparar archivo
         run: cp android/app/build/outputs/apk/release/app-release.apk dentalcrm.apk
+      - name: Activar KVM para el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Probar en emulador
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash android/test-emulador.sh
+      # Los teléfonos instalan solos lo que se publica aquí: solo desde main y si pasó la prueba
       - name: Publicar descarga
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: apk
@@ -52,26 +70,13 @@ jobs:
           files: dentalcrm.apk
           make_latest: true
       - name: Publicar copia para descargar desde la página (dl/)
+        if: github.ref == 'refs/heads/main'
         run: |
           git config user.name ci && git config user.email ci@users.noreply.github.com
           git fetch -q origin main && git checkout -q -B pub origin/main
-          mkdir -p dl && cp dentalcrm.apk dl/ && echo '{"vc":${{ github.run_number }}}' > dl/version.json
+          mkdir -p dl && cp dentalcrm.apk dl/ && echo "{\"vc\":${{ github.run_number }},\"sha\":\"$(sha256sum dentalcrm.apk | cut -d' ' -f1)\"}" > dl/version.json
           git add dl && git commit -qm "App v${{ github.run_number }} lista para descargar"
           for i in 1 2 3 4; do git push -q origin pub:main && break; sleep 5; git fetch -q origin main && git rebase -q origin/main; done
-          git checkout -q ${{ github.sha }}
-      - name: Activar KVM para el emulador
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Probar en emulador
-        timeout-minutes: 12
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          script: bash android/test-emulador.sh
       - name: Guardar resultado de la prueba
         if: always()
         run: |

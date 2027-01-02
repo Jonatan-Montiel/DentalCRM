@@ -31,12 +31,12 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * DentalCRM para Android: abre la app web dentro de un WebView.
- * Orden de carga: Vercel → otra copia (MIRROR, si hay) → copia incluida en el APK (sin conexión).
+ * Orden de carga: Cloudflare → otra copia (MIRROR, si hay) → copia incluida en el APK (sin conexión).
  * Así los cambios de la web llegan sin reinstalar, y si la red no llega al servidor sigue funcionando.
  */
 public class MainActivity extends Activity {
     static final String T = "DentalCRM";
-    static final String BASE = "https://dentalcrm-zeta.vercel.app/";
+    static final String BASE = "https://dentalcrm-5ud.pages.dev/";
     // Copia en otro servidor por si la red no llega a BASE. Vacío: no hay.
     // NO poner un dominio compartido con otro proyecto (github.io lo comparte con ale-meses) ni que no sea nuestro.
     static final String MIRROR = "";

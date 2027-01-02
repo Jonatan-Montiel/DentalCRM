@@ -3,5 +3,5 @@
 // La app Android anterior (v10 o menos) sigue abriendo aquí hasta que se actualice.
 if (location.hostname === 'jonatan-montiel.github.io' && !window.DentalAndroid) {
   Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k));
-  location.replace('https://dentalcrm-zeta.vercel.app/' + location.hash);
+  location.replace('https://dentalcrm-5ud.pages.dev/' + location.hash);
 }

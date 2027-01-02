@@ -1,8 +1,8 @@
 # 🦷 DentalCRM
 
 CRM para clínica dental (1 sucursal, hasta 5 doctores y 5 sillones), inspirado en Oracle CX Sales pero a escala de consultorio.
-Funciona en web (Vercel), como PWA y como **app Android**.
-100 % JavaScript: el frontend se publica en **Vercel** y el backend es **Supabase** (PostgreSQL + Auth + API REST + Edge Functions).
+Funciona en web (Cloudflare Pages), como PWA y como **app Android**.
+100 % JavaScript: el frontend se publica en **Cloudflare Pages** y el backend es **Supabase** (PostgreSQL + Auth + API REST + Edge Functions).
 
 ## Módulos
 
@@ -31,8 +31,9 @@ PIN demo: `1234` administrador · `0000` recepción · `1111` doctor.
 
 El repo tiene **la página web y la app** (igual que *ale-meses*):
 
-- **Web:** la raíz del repo se publica en Vercel con cada push a `main` → `https://dentalcrm-zeta.vercel.app/`.
+- **Web:** la raíz del repo se publica en Cloudflare Pages con cada push a `main` → `https://dentalcrm-5ud.pages.dev/`.
   La dirección vieja de GitHub Pages solo redirige ahí (`js/mudanza.js`): la comparte con *ale-meses*, y no deben compartir origen.
+  `cloudflare/` tiene los encabezados de seguridad y `armar.sh`, que elige qué archivos se publican. La dirección vieja de Vercel también redirige (`vercel.json`).
 - **App:** `android/` es una app nativa ligera (Java + WebView) que abre esa misma web.
   - Los cambios a la web llegan a la app **sin reinstalar**.
   - Si no hay internet, usa la copia de la web incluida en el APK.

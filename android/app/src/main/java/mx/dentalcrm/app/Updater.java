@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 
 /**
  * Revisa si hay una versión nueva del APK (máximo cada 10 min) y ofrece actualizarla con un toque.
- * Pregunta primero a la página (Vercel) y al final a la API de GitHub (Releases).
+ * Pregunta primero a la página (Cloudflare) y al final a la API de GitHub (Releases).
  */
 class Updater {
     static final String T = "DCUpd";

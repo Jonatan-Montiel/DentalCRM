@@ -1,6 +1,6 @@
 name: APK
 # Compila la app de Android en la nube de GitHub cada vez que subes cambios a main.
-# Descarga: Releases > "DentalCRM (Android)"  o  https://dentalcrm-zeta.vercel.app/dl/dentalcrm.apk
+# Descarga: Releases > "DentalCRM (Android)"  o  https://dentalcrm-5ud.pages.dev/dl/dentalcrm.apk
 on:
   push:
     branches: [main]

@@ -339,7 +339,7 @@ final class Updater {
                 fallo("No se terminó de instalar. Inténtalo de nuevo.");
                 return;
             }
-            decir("Confirma la instalación en la ventana de Android.", "Abrir otra vez", true);
+            decir("Confirma la instalación en la ventana de Android. Al terminar, la app se cierra: vuelve a abrirla.", "Abrir otra vez", true);
             try { a.startActivity(confirmar); } catch (RuntimeException e) { fallo("No se pudo abrir la confirmación de Android."); }
             return;
         }

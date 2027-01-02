@@ -10,3 +10,4 @@ android/local.properties
 *.jks
 android/app/src/main/assets/www/
 android/build.log
+sitio/

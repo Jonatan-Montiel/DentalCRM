@@ -1,7 +1,7 @@
 // Service worker: permite instalar la app y abrirla sin conexión (los datos de la clínica sí necesitan internet).
-const VERSION = 'dentalcrm-v10';
+const VERSION = 'dentalcrm-v11';
 const ARCHIVOS = [
-  './', 'index.html', 'manifest.webmanifest', 'css/app.css',
+  './', 'manifest.webmanifest', 'css/app.css',
   'js/mudanza.js', 'js/app.js', 'js/db.js', 'js/reglas.js', 'js/ui.js', 'js/catalogos.js', 'js/seed.js', 'js/nativo.js', 'js/iconos.js', 'js/cifrado.js', 'js/inactividad.js', 'js/vendor/supabase.js',
   'js/vistas/agenda.js', 'js/vistas/comun.js', 'js/vistas/config.js', 'js/vistas/dashboard.js', 'js/vistas/kanban.js', 'js/vistas/mas.js',
   'js/vistas/odontograma.js', 'js/vistas/paciente.js', 'js/vistas/pacientes.js', 'js/vistas/pagos.js',
@@ -18,5 +18,5 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/dl/')) return;
   e.respondWith(fetch(e.request).then(r => {
     const copia = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copia)); return r;
-  }).catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
+  }).catch(() => caches.match(e.request).then(r => r || caches.match('./'))));
 });
